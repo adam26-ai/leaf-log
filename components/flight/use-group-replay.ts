@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReplayResponse } from "@/lib/igc/replay";
 import { flightForPilot, groupTimeBounds, type CompanionFlight, type CompanionManifest, type ReplayPilot } from "@/lib/flights/group-replay";
 import type { FlightPhoto } from "./photos";
+import { replayAssetSearch, type ReplayShareAudience } from "@/lib/flights/replay-share";
 
 export interface LoadedReplayFlight extends CompanionFlight {
   replay: ReplayResponse;
@@ -17,8 +18,10 @@ async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
   return response.json();
 }
 
-export function useGroupReplay(primary: CompanionFlight, viewerId: string | null, timeMs: number) {
+export function useGroupReplay(primary: CompanionFlight, viewerId: string | null, timeMs: number, sharedCompanions?: CompanionFlight[], audience: ReplayShareAudience = "public") {
   const primaryId = primary.id;
+  const shared = sharedCompanions !== undefined;
+  const payloadQuery = replayAssetSearch(shared ? audience : undefined);
   const [manifest, setManifest] = useState<CompanionManifest>({ flights: [], nextCursor: null });
   const [payloads, setPayloads] = useState<Record<string, Payload>>({});
   const [failures, setFailures] = useState<string[]>([]);
@@ -33,7 +36,7 @@ export function useGroupReplay(primary: CompanionFlight, viewerId: string | null
   const photoVersions = useRef(new Map<string, number>());
 
   const discover = useCallback(async (more = false, expandDay = manifest.dayExpanded ?? false) => {
-    if (!viewerId) return;
+    if (!viewerId || shared) return;
     discoveryAbort.current?.abort();
     const controller = new AbortController();
     discoveryAbort.current = controller;
@@ -65,22 +68,22 @@ export function useGroupReplay(primary: CompanionFlight, viewerId: string | null
     } catch (error) {
       if (!controller.signal.aborted) { setDiscoveryError(true); if (error instanceof Error && error.message === "404") setManifest({ flights: [], nextCursor: null }); }
     } finally { if (!controller.signal.aborted) setDiscovering(false); }
-  }, [viewerId, primaryId, manifest]);
+  }, [viewerId, primaryId, manifest, shared]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void discover(), 0);
     return () => { window.clearTimeout(timer); discoveryAbort.current?.abort(); };
     // Initial discovery is independent of subsequent explicit refreshes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [primaryId, viewerId]);
+  }, [primaryId, viewerId, shared]);
 
-  const candidates = useMemo(() => [primary, ...manifest.flights.filter((f) => f.id !== primaryId)], [primary, primaryId, manifest]);
+  const candidates = useMemo(() => [primary, ...(sharedCompanions ?? manifest.flights).filter((f) => f.id !== primaryId)], [primary, primaryId, manifest, sharedCompanions]);
   const pilots = useMemo(() => {
     const owners = [...new Map(candidates.map((f) => [f.owner.id, f.owner])).values()];
     return owners.sort((a, b) => Number(b.id === primary.owner.id) - Number(a.id === primary.owner.id)
       || Number(b.id === viewerId) - Number(a.id === viewerId));
   }, [candidates, primary.owner.id, viewerId]);
-  const isVisible = useCallback((pilotId: string) => visibility[pilotId] ?? (manifest.dayExpanded || pilots.findIndex((p) => p.id === pilotId) < 6), [visibility, pilots, manifest.dayExpanded]);
+  const isVisible = useCallback((pilotId: string) => visibility[pilotId] ?? (shared || manifest.dayExpanded || pilots.findIndex((p) => p.id === pilotId) < 6), [visibility, pilots, manifest.dayExpanded, shared]);
   const wantedIds = candidates.filter((f) => isVisible(f.owner.id) || f.id === primaryId).map((f) => f.id).join(",");
 
   useEffect(() => {
@@ -94,7 +97,7 @@ export function useGroupReplay(primary: CompanionFlight, viewerId: string | null
         const version = (photoVersions.current.get(id) ?? 0) + 1;
         photoVersions.current.set(id, version);
         activePhotos++;
-        void json<{ photos: FlightPhoto[] }>(`/api/flights/${id}/photos`, controller.signal).then(({ photos }) => {
+        void json<{ photos: FlightPhoto[] }>(`/api/flights/${id}/photos${payloadQuery}`, controller.signal).then(({ photos }) => {
           if (controller.signal.aborted || photoVersions.current.get(id) !== version) return;
           photosLoaded.current.add(id);
           setPayloads((old) => old[id] ? { ...old, [id]: { ...old[id], photos } } : old);
@@ -111,7 +114,7 @@ export function useGroupReplay(primary: CompanionFlight, viewerId: string | null
       while (queue.length && !controller.signal.aborted) {
         const id = queue.shift()!;
         try {
-          const replay = await json<ReplayResponse>(`/api/flights/${id}/replay`, controller.signal);
+          const replay = await json<ReplayResponse>(`/api/flights/${id}/replay${payloadQuery}`, controller.signal);
           if (replay.samples.length < 2) throw new Error("No track");
           if (!controller.signal.aborted) {
             setPayloads((old) => ({ ...old, [id]: { replay, photos: [] } }));
@@ -127,7 +130,7 @@ export function useGroupReplay(primary: CompanionFlight, viewerId: string | null
     return () => controller.abort();
     // The queue owns its in-flight results; each completion must not restart siblings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedIds, retryVersion]);
+  }, [wantedIds, retryVersion, payloadQuery]);
 
   const flights = useMemo<LoadedReplayFlight[]>(() => candidates.flatMap((f) => {
     const payload = payloads[f.id];
@@ -163,13 +166,13 @@ export function useGroupReplay(primary: CompanionFlight, viewerId: string | null
     const version = (photoVersions.current.get(primaryId) ?? 0) + 1;
     photoVersions.current.set(primaryId, version);
     try {
-      const { photos } = await json<{ photos: FlightPhoto[] }>(`/api/flights/${primaryId}/photos`);
+      const { photos } = await json<{ photos: FlightPhoto[] }>(`/api/flights/${primaryId}/photos${payloadQuery}`);
       if (photoVersions.current.get(primaryId) !== version) return;
       photosLoaded.current.add(primaryId);
       setPhotoFailures((old) => old.filter(id => id !== primaryId));
       setPayloads((old) => old[primaryId] ? { ...old, [primaryId]: { ...old[primaryId], photos } } : old);
     } catch { if (photoVersions.current.get(primaryId) === version) setPhotoFailures((old) => [...new Set([...old, primaryId])]); }
-  }, [primaryId]);
+  }, [primaryId, payloadQuery]);
   const timelineFlights = candidates.filter((f) => isVisible(f.owner.id)).map((f) => flights.find((loaded) => loaded.id === f.id) ?? f);
   const bounds = groupTimeBounds(timelineFlights);
   return { flights, visibleFlights, selected, pilots, candidates, isVisible, select, toggle, failures, photoFailures,

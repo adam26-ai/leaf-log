@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/profile";
 import { prisma } from "@/lib/prisma";
 import { getPhotoBytesWithFlightForViewer } from "@/lib/photos/repo";
+import { readReplayAssetAudience } from "@/lib/flights/replay-share";
 
 export const runtime = "nodejs";
 
@@ -11,17 +12,17 @@ export async function GET(
   { params }: { params: Promise<{ id: string; photoId: string }> },
 ) {
   const { id, photoId } = await params;
-  const viewerId = await getCurrentUserId();
-  const variant =
-    new URL(request.url).searchParams.get("variant") === "display"
-      ? "display"
-      : "thumb";
+  const query = new URL(request.url).searchParams;
+  const audience = readReplayAssetAudience(query);
+  const viewerId = audience === "public" ? null : await getCurrentUserId();
+  const variant = query.get("variant") === "display" ? "display" : "thumb";
 
   const result = await getPhotoBytesWithFlightForViewer(
     id,
     photoId,
     viewerId,
     variant,
+    audience,
   );
   if (!result) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -31,7 +32,7 @@ export async function GET(
       "content-type": "image/jpeg",
       "x-content-type-options": "nosniff",
       "cache-control":
-        result.flight.visibility === "public" ? "private, max-age=300" : "no-store",
+        !audience && result.flight.visibility === "public" ? "private, max-age=300" : "no-store",
     },
   });
 }

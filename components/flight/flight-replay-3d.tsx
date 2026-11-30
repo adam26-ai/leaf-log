@@ -19,6 +19,7 @@ import { syncXcMapRoute, XC_SOURCE } from "./xc-map-route";
 import { varioReplayColor, varioReplayScale, type VarioReplayScale } from "./replay-palette";
 import { replayPositionAt, replayStateAt, splitReplaySamples, flightForPilot } from "@/lib/flights/group-replay";
 import type { ReplayResponse } from "@/lib/igc/replay";
+import type { ReplayShareAudience } from "@/lib/flights/replay-share";
 import type { LoadedReplayFlight } from "./use-group-replay";
 import { VERSION as DECK_VERSION, type Layer } from "@deck.gl/core";
 import { GROUP_REPLAY_COLORS, GROUP_REPLAY_ALPHAS, readGroupReplayColors, colorRgb, REPLAY_PALETTE_EVENT } from "./group-replay-colors";
@@ -612,6 +613,7 @@ interface FlightReplay3DProps {
   altitudeMode?: AltitudeMode;
   /** Geotagged photos to pin on the 3D track. */
   photos?: FlightPhoto[];
+  sharedAudience?: ReplayShareAudience;
   /** Shown on the glider marker's pole. Omit to show no name label. */
   pilotName?: string | null;
   /** Clicking a photo pin opens its lightbox without changing playback. */
@@ -642,6 +644,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
       units = "metric",
       altitudeMode = "asl",
       photos = [],
+      sharedAudience,
       pilotName,
       onPhotoOpen,
       onTerrainProfile,
@@ -2586,7 +2589,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
         {hoverPhoto && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={photoUrl(hoverPhoto.flightId, hoverPhoto.id, "thumb")}
+            src={photoUrl(hoverPhoto.flightId, hoverPhoto.id, "thumb", sharedAudience)}
             alt={hoverPhoto.name}
             className="pointer-events-none absolute z-10 h-[120px] w-[120px] rounded object-cover shadow-lg ring-1 ring-black/20"
             style={{

@@ -197,7 +197,7 @@ test("re-opening and managing an already-named site never shows zones or spots",
   // Re-open on the already-site-bound flight — lands on the read-only
   // site-overview step (SPRINT-008), never a zone step.
   await page.locator("h1 button").click();
-  const dialog = page.locator(".fixed.inset-0");
+  const dialog = page.getByRole("dialog", { name: "Site details", exact: true });
   await expect(dialog.getByRole("heading", { name: siteName })).toBeVisible({ timeout: 10_000 });
   const overviewText = await dialog.innerText();
   expect(overviewText.match(/\bspot\b/gi) ?? []).toEqual([]);
@@ -207,7 +207,7 @@ test("re-opening and managing an already-named site never shows zones or spots",
   // no "Which spot?" input, no zone/spot copy.
   await page.getByRole("button", { name: "Edit this site" }).click();
   await expect(page.locator('input[placeholder="e.g. North Launch"]')).not.toBeVisible();
-  const editText = await page.locator(".fixed.inset-0").innerText();
+  const editText = await dialog.innerText();
   expect(editText.match(/\bspot\b/gi) ?? []).toEqual([]);
   expect(editText.match(/\bzone\b/gi) ?? []).toEqual([]);
 
@@ -222,7 +222,7 @@ test("re-opening and managing an already-named site never shows zones or spots",
 
 test("standalone management of an existing site never shows zones or spots", async ({ page }) => {
   const { siteName } = await arrangeReopenSite(page);
-  const dialog = page.locator(".fixed.inset-0");
+  const dialog = page.getByRole("dialog", { name: "Site details", exact: true });
   await openSitesPage(page);
   await page.getByRole("button", { name: "Edit site", exact: true }).click();
   await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue(siteName);
