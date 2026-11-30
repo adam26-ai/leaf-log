@@ -1,3 +1,5 @@
+import { replayAssetSearch, type ReplayShareAudience } from "@/lib/flights/replay-share";
+
 /** A photo as returned by GET /api/flights/[id]/photos (JSON; dates are ISO). */
 export interface FlightPhoto {
   /** Present when aggregating several flights; standalone galleries use their flightId prop. */
@@ -23,8 +25,9 @@ export function photoUrl(
   flightId: string,
   photoId: string,
   variant: "thumb" | "display",
+  audience?: ReplayShareAudience,
 ): string {
-  return `/api/flights/${flightId}/photos/${photoId}?variant=${variant}`;
+  return `/api/flights/${flightId}/photos/${photoId}?variant=${variant}${replayAssetSearch(audience).replace("?", "&")}`;
 }
 
 export function isPinned(p: FlightPhoto): boolean {

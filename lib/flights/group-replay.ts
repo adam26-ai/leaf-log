@@ -1,6 +1,7 @@
 import type { ReplayResponse } from "@/lib/igc/replay";
 import { locateSample, type Sample } from "@/lib/igc/interpolate";
 import type { FlightStatistics } from "./statistics";
+import type { FlightVisibility } from "./visibility";
 
 export interface ReplayPilot {
   id: string;
@@ -16,6 +17,8 @@ export interface CompanionFlight {
   landingMs: number;
   xcScore: unknown;
   statistics?: FlightStatistics;
+  visibility?: FlightVisibility;
+  offsetMin?: number | null;
 }
 
 export interface CompanionManifest {

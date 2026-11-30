@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserId } from "@/lib/profile";
 import { getFlightForViewer } from "@/lib/flights/repo";
 import { replayArtifactForFlight } from "@/lib/flights/replay-repo";
+import { readReplayAssetAudience } from "@/lib/flights/replay-share";
 
 export const runtime = "nodejs";
 
@@ -11,13 +12,14 @@ export const runtime = "nodejs";
  * authorization is freshly resolved on every request.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const viewerId = await getCurrentUserId();
+  const audience = readReplayAssetAudience(new URL(request.url).searchParams);
+  const viewerId = audience === "public" ? null : await getCurrentUserId();
 
-  const flight = await getFlightForViewer(id, viewerId);
+  const flight = await getFlightForViewer(id, viewerId, audience);
   if (!flight) {
     return NextResponse.json({ error: "Not found" }, { status: 404, headers: { "cache-control": "no-store" } });
   }
