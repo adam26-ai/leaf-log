@@ -1,0 +1,327 @@
+{
+  "version": 1,
+  "baseUrl": "http://localhost:3000",
+  "outputDir": "take-1",
+  "output": {
+    "width": 2560,
+    "height": 1440,
+    "fps": 60,
+    "deviceScaleFactor": 2
+  },
+  "scenes": [
+    {
+      "id": "intro-orbit",
+      "title": "Meet Leaf Log — Mission Peak orbit",
+      "flightId": "2jaz",
+      "region": "map",
+      "duration": 4.25,
+      "basemap": "satellite",
+      "track": "full",
+      "speed": 32,
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 1600,
+          "camera": {
+            "center": null,
+            "zoom": 12.8,
+            "bearing": -47,
+            "pitch": 62
+          }
+        },
+        {
+          "at": 4.25,
+          "replayTime": 1736,
+          "ease": "smootherstep",
+          "camera": {
+            "center": null,
+            "zoom": 13.3,
+            "bearing": 2,
+            "pitch": 67
+          }
+        }
+      ],
+      "notes": "Reveal the ridge, two tracks and the city beyond with room for a Leaf Log logo.",
+      "visibleFlightIds": [
+        "ui-demo-companion-2jaz"
+      ]
+    },
+    {
+      "id": "terrain-orbit",
+      "title": "Replay your flights in three dimensions",
+      "flightId": "2jaz",
+      "region": "map",
+      "duration": 3.6,
+      "basemap": "satellite",
+      "track": "full",
+      "speed": 32,
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 2500,
+          "camera": {
+            "center": null,
+            "zoom": 13.25,
+            "bearing": 110,
+            "pitch": 66
+          }
+        },
+        {
+          "at": 3.6,
+          "replayTime": 2615.2,
+          "ease": "smoothstep",
+          "camera": {
+            "center": null,
+            "zoom": 12.95,
+            "bearing": 151,
+            "pitch": 58
+          }
+        }
+      ],
+      "notes": "Cinematic counter-angle with a gradual pullback.",
+      "visibleFlightIds": [
+        "ui-demo-companion-2jaz"
+      ]
+    },
+    {
+      "id": "altitude-profile",
+      "title": "Explore the altitude profile",
+      "flightId": "2jaz",
+      "region": "profile",
+      "duration": 2.8,
+      "basemap": "satellite",
+      "track": "elapsed",
+      "speed": 32,
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 1800,
+          "camera": {
+            "center": null,
+            "zoom": 13.1,
+            "bearing": -20,
+            "pitch": 53
+          }
+        },
+        {
+          "at": 2.8,
+          "replayTime": 1889.6,
+          "camera": {
+            "center": null,
+            "zoom": 13.35,
+            "bearing": 3,
+            "pitch": 59
+          }
+        }
+      ],
+      "notes": "Keep the actual altitude graph and moving timeline visible below the map.",
+      "visibleFlightIds": []
+    },
+    {
+      "id": "xc-routes",
+      "title": "See how high and how far you flew",
+      "flightId": "nhs1",
+      "region": "statistics",
+      "duration": 3.5,
+      "basemap": "satellite",
+      "track": "full",
+      "speed": 32,
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 4500,
+          "camera": {
+            "center": [
+              -119.414,
+              37.042
+            ],
+            "zoom": 12.1,
+            "bearing": 30,
+            "pitch": 43
+          }
+        },
+        {
+          "at": 3.5,
+          "replayTime": 4612,
+          "camera": {
+            "center": [
+              -119.414,
+              37.041
+            ],
+            "zoom": 12.32,
+            "bearing": 50,
+            "pitch": 48
+          }
+        }
+      ],
+      "xc": [
+        {
+          "at": 0,
+          "shape": "free-triangle"
+        },
+        {
+          "at": 1.15,
+          "shape": "fai-triangle"
+        },
+        {
+          "at": 2.3,
+          "shape": "open"
+        }
+      ],
+      "notes": "A separate local cross-country flight with a 21.7 km free triangle and a 26.2 km free flight; show each real scored path and the altitude metric.",
+      "visibleFlightIds": []
+    },
+    {
+      "id": "photo-encounter",
+      "title": "Geotagged photo while replaying a flight",
+      "flightId": "2jaz",
+      "region": "map",
+      "duration": 5.35,
+      "basemap": "satellite",
+      "track": "full",
+      "speed": 16,
+      "photos": {
+        "enabled": true,
+        "holdSeconds": 2.6,
+        "filenames": [
+          "PXL_20260906_210832345.jpg"
+        ]
+      },
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 4148,
+          "camera": {
+            "center": null,
+            "zoom": 13.15,
+            "bearing": -21,
+            "pitch": 60
+          }
+        },
+        {
+          "at": 5.35,
+          "replayTime": 4233.6,
+          "camera": {
+            "center": null,
+            "zoom": 13.45,
+            "bearing": -44,
+            "pitch": 65
+          }
+        }
+      ],
+      "notes": "The actual in-app selfie appears at its recorded timestamp, 4189 seconds from takeoff.",
+      "visibleFlightIds": [
+        "ui-demo-companion-2jaz"
+      ]
+    },
+    {
+      "id": "fly-with-friends",
+      "title": "See friends flying alongside you",
+      "flightId": "2jaz",
+      "region": "map",
+      "duration": 4.4,
+      "basemap": "satellite",
+      "track": "full",
+      "speed": 32,
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 1800,
+          "camera": {
+            "center": null,
+            "zoom": 13.1,
+            "bearing": 45,
+            "pitch": 62
+          }
+        },
+        {
+          "at": 4.4,
+          "replayTime": 1940.8,
+          "camera": {
+            "center": null,
+            "zoom": 12.9,
+            "bearing": 72,
+            "pitch": 64
+          }
+        }
+      ],
+      "notes": "Hold both pilots and their routes in a steady reveal. Local companion flight is a demo.",
+      "visibleFlightIds": [
+        "ui-demo-companion-2jaz"
+      ]
+    },
+    {
+      "id": "relive-the-day",
+      "title": "Expand to the entire flying day",
+      "flightId": "2jaz",
+      "region": "timeline",
+      "duration": 4.25,
+      "basemap": "satellite",
+      "track": "elapsed",
+      "speed": 128,
+      "dayExpanded": true,
+      "keyframes": [
+        {
+          "at": 0,
+          "replayTime": 90,
+          "camera": {
+            "center": [
+              -121.884,
+              37.527
+            ],
+            "zoom": 12.65,
+            "bearing": 18,
+            "pitch": 54
+          }
+        },
+        {
+          "at": 1.25,
+          "replayTime": 250,
+          "camera": {
+            "center": [
+              -121.883,
+              37.53
+            ],
+            "zoom": 12.4,
+            "bearing": 4,
+            "pitch": 58
+          }
+        },
+        {
+          "at": 2.6,
+          "replayTime": 550,
+          "camera": {
+            "center": [
+              -121.883,
+              37.535
+            ],
+            "zoom": 12.15,
+            "bearing": -8,
+            "pitch": 61
+          }
+        },
+        {
+          "at": 4.25,
+          "replayTime": 1000,
+          "camera": {
+            "center": [
+              -121.881,
+              37.532
+            ],
+            "zoom": 12.4,
+            "bearing": -18,
+            "pitch": 61
+          }
+        }
+      ],
+      "notes": "Local demonstration group of flights, with the real day-expanded timeline. Replace with production Carlin and Bethany recordings when imported.",
+      "visibleFlightIds": [
+        "yz70",
+        "9ggf",
+        "s1qy",
+        "dn13",
+        "ui-demo-companion-2jaz"
+      ]
+    }
+  ]
+}

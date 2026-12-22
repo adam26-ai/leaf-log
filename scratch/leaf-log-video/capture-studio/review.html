@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leaf Log Capture Studio</title>
+  <style>
+    :root{color-scheme:light;--ink:#182a34;--muted:#647580;--blue:#008fe5;--border:#d6e0e6;--paper:#fff;--bg:#edf3f6;font-family:Inter,system-ui,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+    *{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button,a{touch-action:manipulation}button{border:0;border-radius:6px;background:var(--blue);color:white;padding:9px 13px;font-weight:650;cursor:pointer}button.secondary{background:#e4edf2;color:#24516a}button:disabled{opacity:.45;cursor:default}button:hover:not(:disabled){filter:brightness(.95)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #56bfff;outline-offset:2px}a{color:#0074b7}header{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--border);display:flex;gap:20px;align-items:center;justify-content:space-between;padding:15px 24px}h1{font-size:24px;margin:0;font-weight:750;letter-spacing:-.04em}h2{font-size:21px;margin:0 0 8px}h3{font-size:14px;letter-spacing:.02em;margin:0 0 10px;color:#395464}p{margin:7px 0;line-height:1.45}.muted{color:var(--muted);font-size:13px}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.layout{max-width:1700px;margin:0 auto;display:grid;grid-template-columns:245px minmax(410px,1fr) minmax(365px,.85fr);gap:14px;padding:15px}.panel{background:white;border:1px solid var(--border);border-radius:11px;padding:15px}.scenes{display:flex;flex-direction:column;gap:7px}.scene{display:block;text-align:left;width:100%;color:var(--ink);background:#eff5f8;border:1px solid transparent;padding:12px}.scene.active{background:#e3f5ff;border:1px solid #1a9bec;color:#005b9b}.scene small{display:block;color:#57717f;font-size:12px;margin-top:6px}.player{position:sticky;top:89px;align-self:start}.video-wrap{background:#152630;border-radius:8px;overflow:hidden;position:relative}video{width:100%;display:block;aspect-ratio:16/9;background:#152630}.video-info{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px}.feedback{border-top:1px solid var(--border);margin-top:16px;padding-top:14px}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.row.three{grid-template-columns:repeat(3,minmax(0,1fr))}.row.four{grid-template-columns:repeat(4,minmax(0,1fr))}label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:650;color:#47616f;margin:0 0 8px}input,select,textarea{color:#172e3c;background:white;border:1px solid #c4d3db;border-radius:5px;padding:8px;width:100%;min-width:0}textarea{resize:vertical;line-height:1.4;min-height:62px}input[type=checkbox]{width:auto;margin:0}.check{display:flex;align-items:center;gap:7px;margin:9px 0 13px;flex-direction:row}.keyframe{border:1px solid var(--border);background:#f7fafc;border-radius:7px;padding:10px;margin:8px 0}.keyframe header{position:static;background:none;border:0;padding:0 0 8px;font-size:13px;font-weight:700;align-items:center}.keyframe header button{font-size:12px;padding:5px 8px}.section{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}.footer-tools{border-top:1px solid var(--border);margin-top:12px;padding-top:12px}.notes{display:grid;gap:6px}.note{padding:8px;border-left:3px solid var(--blue);background:#edf7fe;display:flex;gap:6px;align-items:start}.note button{padding:4px 6px;font-size:11px}.note p{margin:0;white-space:pre-wrap;font-size:13px;flex:1}.note strong{font-variant-numeric:tabular-nums;display:block;color:#056ea8;font-size:12px}.log{white-space:pre-wrap;font:12px/1.45 ui-monospace,Consolas,monospace;background:#182a34;color:#bad9e8;max-height:180px;overflow:auto;padding:10px;border-radius:7px}.status{font-size:12px;color:var(--muted)}details{margin-top:13px}summary{cursor:pointer;font-weight:650;font-size:13px;color:#3d5969}#raw{font:12px/1.5 ui-monospace,Consolas,monospace;height:260px;margin:8px 0}.source-link{font-size:12px}.project-output{margin-top:15px}.error{color:#ac2525}.pill{font-size:12px;color:#467286;font-weight:600}.narrow{margin-top:10px}@media(max-width:1210px){.layout{grid-template-columns:210px minmax(350px,1fr) minmax(320px,.86fr);gap:10px;padding:10px}.panel{padding:12px}}@media(max-width:970px){.layout{grid-template-columns:1fr 1fr}.scenes-panel{grid-column:1/-1}.scenes{display:grid;grid-template-columns:repeat(3,1fr)}.player{position:static}}@media(max-width:650px){header{position:static;flex-direction:column;align-items:start}.layout{grid-template-columns:1fr}.scenes{grid-template-columns:repeat(2,1fr)}.row.four{grid-template-columns:repeat(2,1fr)}}
+    .transport{display:flex;align-items:center;gap:8px;margin:12px 0 5px}.transport #playToggle{width:42px;flex:none;padding:9px 5px}.timeline{position:relative;flex:1;min-width:0;padding-top:25px}.key-markers{position:absolute;left:7px;right:7px;top:0;height:24px;pointer-events:none}.key-marker{position:absolute;transform:translateX(-50%);width:24px;height:25px;padding:0;background:transparent;pointer-events:auto;touch-action:none}.key-marker::before{content:"";display:block;width:11px;height:11px;border-radius:2px;transform:rotate(45deg);background:#56a5d4;border:1px solid #207db6;margin:auto}.key-marker[aria-pressed=true]::before{background:#008fe5;outline:3px solid #b9e6fc;width:13px;height:13px}.key-marker:hover:not(:disabled){filter:none}.key-marker:hover::before{background:#007bc5}.timeline input{display:block;width:100%;padding:0;margin:0;accent-color:var(--blue)}.keyframe-editor{margin:10px 0;padding:13px;background:#f3f9fd;border:1px solid #b7d9ed;border-radius:8px}.keyframe-editor header{position:static;background:none;border:none;padding:0 0 10px;gap:8px}.keyframe-editor header h3{margin:0}.keyframe-editor header button{font-size:12px;padding:5px 9px}.keyframe-editor .actions{margin-bottom:9px}.keyframe-editor .danger{background:#f8e8e8;color:#a23333}.player:has(.keyframe-editor:not([hidden])){position:static}#videoTime{flex:none;min-width:65px;text-align:right}#liveLink{font-weight:650;font-size:13px}#jobPanel .actions{margin:8px 0}.compact{font-size:12px;padding:7px 10px}
+    [hidden]{display:none!important}
+    .layout{grid-template-columns:190px minmax(0,1fr) 280px;max-width:none;gap:10px;padding:10px}
+    .scenes-panel,.inspector{align-self:start}
+    .player{position:static;min-width:0}
+    .viewer-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0}
+    .viewer-toolbar .check{margin:0;font-size:13px}
+    .viewer-stage{position:relative;overflow:hidden;background:#dce6eb;border:1px solid #b6c9d4;border-radius:7px;display:flex;justify-content:center;align-items:center;min-height:230px}
+    #viewerSurface{position:relative;overflow:hidden;flex:none}
+    #flightViewer{position:absolute;inset:0 auto auto 0;border:0;transform-origin:0 0;background:white}
+    #cropFrame{position:absolute;border:2px solid #00a8ff;box-shadow:0 0 0 2000px #162b3c30;z-index:2;pointer-events:none}
+    #cropFrame .crop-grip{position:absolute;pointer-events:auto;touch-action:none;cursor:move;border-radius:0 0 5px 5px;font-size:11px;padding:3px 12px;top:-2px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#008fe5;color:white}
+    .crop-corner{position:absolute;pointer-events:auto;width:13px;height:13px;padding:0;border:2px solid white;border-radius:2px;background:#008fe5;touch-action:none}
+    .crop-corner[data-corner=nw]{left:-7px;top:-7px;cursor:nwse-resize}.crop-corner[data-corner=ne]{right:-7px;top:-7px;cursor:nesw-resize}.crop-corner[data-corner=sw]{left:-7px;bottom:-7px;cursor:nesw-resize}.crop-corner[data-corner=se]{right:-7px;bottom:-7px;cursor:nwse-resize}
+    #viewerLoading{position:absolute;z-index:4;padding:18px 24px;text-align:center;max-width:90%;background:white;border-radius:8px;box-shadow:0 4px 20px #1233;pointer-events:none}
+    .render-review{margin-top:10px}.render-review[open]{padding-top:10px}.render-review .video-wrap{margin-top:8px}
+    .inspector .keyframe-editor{margin:0 0 14px}
+    @media(max-width:1150px){.layout{grid-template-columns:165px minmax(0,1fr) 245px}.panel{padding:10px}}
+    @media(max-width:850px){.layout{grid-template-columns:1fr 1fr}.scenes-panel{grid-column:1/-1}.player{grid-column:1/-1}.inspector{grid-column:1/-1}}
+    @media(max-width:650px){.layout{grid-template-columns:1fr}.scenes-panel,.player,.inspector{grid-column:auto}}
+  </style>
+</head>
+<body>
+<header><div><h1>Leaf Log Capture Studio</h1><p class="muted" id="projectMeta"></p></div><div class="actions"><span class="status" id="status"></span><a id="liveLink" href="http://localhost:3035/" hidden>Open live Capture Studio</a><button class="secondary" id="save">Save parameters</button><button class="secondary" id="export">Export JSON</button><button id="renderAll">Render all clips</button></div></header>
+<main class="layout">
+  <aside class="panel scenes-panel"><h3>Capture scenes</h3><nav class="scenes" id="scenes"></nav><div class="section project-output"><h3>Output</h3><div id="outputFields" class="row"></div><label>Take folder<input id="takeFolder"></label><div class="muted" id="folderHint"></div></div></aside>
+  <section class="panel player">
+    <h2 id="sceneTitle"></h2><div class="muted" id="sceneInfo"></div>
+    <div class="video-wrap" id="offlinePlayer" hidden></div>
+    <div class="transport">
+      <button class="secondary" id="playToggle" aria-label="Play clip">▶</button>
+      <div class="timeline"><div class="key-markers" id="keyMarkers" aria-label="Camera keyframes"></div><input id="playhead" type="range" min="0" max="1" step="0.001" value="0" aria-label="Clip playback time"></div>
+      <output class="pill" id="videoTime">0.00 s</output>
+    </div>
+    <div class="video-info">
+      <button id="addKeyframe" class="compact">◆ Save keyframe at playhead</button>
+      <div class="actions"><button class="secondary compact" id="fullscreen" title="Fullscreen preview">⛶</button><button class="secondary compact" id="previewScene">Preview frames</button><button class="compact" id="renderScene">Render scene</button></div>
+    </div>
+    <div id="liveViewer">
+      <div class="viewer-toolbar"><label class="check"><input id="followPilot" type="checkbox"> Follow pilot</label><div class="actions"><span class="pill" id="viewerTime">Flight replay —</span><button class="secondary compact" id="resetCrop">Reset crop</button><button class="secondary compact" id="refreshViewer">Reload viewer</button></div></div>
+      <div class="viewer-stage" id="viewerStage">
+        <div id="viewerLoading" role="status">Opening the flight viewer…</div>
+        <div id="viewerSurface" hidden>
+          <iframe id="flightViewer" title="Live Leaf Log flight viewer" scrolling="no"></iframe>
+          <div id="cropFrame" hidden><button class="crop-grip" data-corner="move" title="Drag to move the crop">Drag crop</button><button class="crop-corner" data-corner="nw" aria-label="Resize crop top left"></button><button class="crop-corner" data-corner="ne" aria-label="Resize crop top right"></button><button class="crop-corner" data-corner="sw" aria-label="Resize crop bottom left"></button><button class="crop-corner" data-corner="se" aria-label="Resize crop bottom right"></button></div>
+        </div>
+      </div>
+      <p class="muted">Move the real map and scrub its flight timeline. Drag the crop border or a corner, then save at the clip playhead.</p>
+    </div>
+    <details class="render-review" id="renderReview"><summary>Rendered clip</summary><div class="video-wrap" id="renderVideo"><video id="video" controls preload="metadata" playsinline></video></div><a class="source-link" id="clipLink" download>Download clip</a></details>
+    <p class="muted" id="missing" hidden>Render this scene to create its preview video.</p>
+    <div class="section" id="jobPanel" hidden><h3 id="jobTitle">Capture progress</h3><pre class="log" id="jobLog"></pre></div>
+    <div class="section" id="previewPanel" hidden><h3>Native preview frames</h3><div class="row three" id="previewFrames"></div></div>
+    <div class="feedback"><h3>Timestamped feedback</h3><label>Comment at <span id="feedbackTime">0.00 s</span><textarea id="feedback" placeholder="Camera framing, pacing, replay time, or a different flight…"></textarea></label><button class="secondary" id="addFeedback">Add comment at playhead</button><div class="notes narrow" id="comments"></div></div>
+  </section>
+  <section class="panel inspector">
+    <section id="keyframePanel" class="keyframe-editor" hidden>
+      <header><h3 id="keyframeTitle"></h3><button class="secondary" id="closeKeyframe" aria-label="Close keyframe settings">×</button></header>
+      <div class="actions"><button id="positionKeyframe">Save this view</button><button class="danger compact" id="deleteKeyframe" title="Delete selected keyframe (Delete)">Delete keyframe</button></div>
+      <p class="muted" id="keyframeHint"></p><div id="keyframeFields"></div>
+    </section>
+    <h2>Capture parameters</h2><div id="sceneFields"></div><details class="section"><summary>Feature events</summary><div id="extraFields"></div></details><label class="section">Scene notes<textarea id="notes"></textarea></label><details><summary>Advanced scene JSON</summary><textarea spellcheck="false" id="raw"></textarea><button class="secondary" id="applyRaw">Apply JSON</button></details>
+  </section>
+</main>
+<script>window.captureBootstrap = {"project":{"version":1,"baseUrl":"http://localhost:3000","outputDir":"take-1","output":{"width":2560,"height":1440,"fps":60,"deviceScaleFactor":2},"scenes":[{"id":"intro-orbit","title":"Meet Leaf Log — Mission Peak orbit","flightId":"2jaz","region":"map","duration":4.25,"basemap":"satellite","track":"full","speed":32,"keyframes":[{"at":0,"replayTime":1600,"camera":{"center":null,"zoom":12.8,"bearing":-47,"pitch":62}},{"at":4.25,"replayTime":1736,"ease":"smootherstep","camera":{"center":null,"zoom":13.3,"bearing":2,"pitch":67}}],"notes":"Reveal the ridge, two tracks and the city beyond with room for a Leaf Log logo.","visibleFlightIds":["ui-demo-companion-2jaz"]},{"id":"terrain-orbit","title":"Replay your flights in three dimensions","flightId":"2jaz","region":"map","duration":3.6,"basemap":"satellite","track":"full","speed":32,"keyframes":[{"at":0,"replayTime":2500,"camera":{"center":null,"zoom":13.25,"bearing":110,"pitch":66}},{"at":3.6,"replayTime":2615.2,"ease":"smoothstep","camera":{"center":null,"zoom":12.95,"bearing":151,"pitch":58}}],"notes":"Cinematic counter-angle with a gradual pullback.","visibleFlightIds":["ui-demo-companion-2jaz"]},{"id":"altitude-profile","title":"Explore the altitude profile","flightId":"2jaz","region":"profile","duration":2.8,"basemap":"satellite","track":"elapsed","speed":32,"keyframes":[{"at":0,"replayTime":1800,"camera":{"center":null,"zoom":13.1,"bearing":-20,"pitch":53}},{"at":2.8,"replayTime":1889.6,"camera":{"center":null,"zoom":13.35,"bearing":3,"pitch":59}}],"notes":"Keep the actual altitude graph and moving timeline visible below the map.","visibleFlightIds":[]},{"id":"xc-routes","title":"See how high and how far you flew","flightId":"nhs1","region":"statistics","duration":3.5,"basemap":"satellite","track":"full","speed":32,"keyframes":[{"at":0,"replayTime":4500,"camera":{"center":[-119.414,37.042],"zoom":12.1,"bearing":30,"pitch":43}},{"at":3.5,"replayTime":4612,"camera":{"center":[-119.414,37.041],"zoom":12.32,"bearing":50,"pitch":48}}],"xc":[{"at":0,"shape":"free-triangle"},{"at":1.15,"shape":"fai-triangle"},{"at":2.3,"shape":"open"}],"notes":"A separate local cross-country flight with a 21.7 km free triangle and a 26.2 km free flight; show each real scored path and the altitude metric.","visibleFlightIds":[]},{"id":"photo-encounter","title":"Geotagged photo while replaying a flight","flightId":"2jaz","region":"map","duration":5.35,"basemap":"satellite","track":"full","speed":16,"photos":{"enabled":true,"holdSeconds":2.6,"filenames":["PXL_20260906_210832345.jpg"]},"keyframes":[{"at":0,"replayTime":4148,"camera":{"center":null,"zoom":13.15,"bearing":-21,"pitch":60}},{"at":5.35,"replayTime":4233.6,"camera":{"center":null,"zoom":13.45,"bearing":-44,"pitch":65}}],"notes":"The actual in-app selfie appears at its recorded timestamp, 4189 seconds from takeoff.","visibleFlightIds":[]},{"id":"fly-with-friends","title":"See friends flying alongside you","flightId":"2jaz","region":"map","duration":4.4,"basemap":"satellite","track":"full","speed":32,"keyframes":[{"at":0,"replayTime":260,"camera":{"center":null,"zoom":13.05,"bearing":15,"pitch":62}},{"at":4.4,"replayTime":400.8,"camera":{"center":null,"zoom":12.8,"bearing":40,"pitch":64}}],"notes":"Follow the source flight and the separate Maya demo track, with a smooth pullback to preserve both pilot labels.","visibleFlightIds":["yz70"]},{"id":"relive-the-day","title":"Expand to the entire flying day","flightId":"2jaz","region":"timeline","duration":4.25,"basemap":"satellite","track":"elapsed","speed":128,"dayExpanded":true,"keyframes":[{"at":0,"replayTime":90,"camera":{"center":[-121.884,37.527],"zoom":12.65,"bearing":18,"pitch":54}},{"at":1.25,"replayTime":230,"camera":{"center":[-121.883,37.53],"zoom":12.4,"bearing":4,"pitch":58}},{"at":2.6,"replayTime":410,"camera":{"center":[-121.883,37.535],"zoom":12.15,"bearing":-8,"pitch":61}},{"at":4.25,"replayTime":820,"camera":{"center":[-121.881,37.532],"zoom":12.4,"bearing":-18,"pitch":61}}],"notes":"Two staggered local demo companion flights on the actual day-expanded timeline. Substitute the production Carlin and Bethany recordings when imported.","visibleFlightIds":["yz70","dn13"]}]},"offline":true,"apiPrefix":"/capture-studio","clipPrefix":"take-1/"};
+const REGIONS = ["map", "profile", "timeline", "statistics"];
+const SPEEDS = [1, 4, 8, 16, 32, 64, 128];
+const BASEMAPS = ["satellite", "hybrid", "topo", "monochrome", "streets"];
+const ROUTES = [null, "open", "free-triangle", "fai-triangle"];
+const EASINGS = ["linear", "smoothstep", "smootherstep"];
+
+function captureViewport(output) {
+  return {
+    width: Math.ceil((output.width / output.deviceScaleFactor + 8) / 0.8),
+    height: output.height / output.deviceScaleFactor + 620,
+  };
+}
+
+/** Both the iframe editor and the renderer use the same CSS geometry. */
+async function layoutReplay({ output, region }, doc = document) {
+  const win = doc.defaultView, cssWidth = output.width / output.deviceScaleFactor, cssHeight = output.height / output.deviceScaleFactor;
+  const style = doc.createElement("style");
+  doc.getElementById("leaf-capture-layout")?.remove();
+  style.id = "leaf-capture-layout";
+  style.textContent = `html {overflow:hidden!important} nextjs-portal {display:none!important} .flight-replay-map {min-height:0!important;max-height:none!important;height:${cssHeight}px!important}`;
+  doc.head.append(style);
+  const box = name => {
+    const element = doc.querySelector(`[data-capture-region="${name}"]`);
+    if (!element) throw new Error(`Capture region ${name} is unavailable.`);
+    return element.getBoundingClientRect();
+  };
+  const bounds = () => {
+    const map = box("map"), top = region === "statistics" ? box("statistics").top : map.top;
+    const bottom = region === "profile" ? box("profile").bottom : region === "timeline" ? box("timeline").bottom : map.bottom;
+    return { map, top, bottom };
+  };
+  const settle = () => new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+  win.scrollTo(0, 0);
+  await doc.fonts.ready;
+  await settle();
+  const initial = bounds();
+  const mapHeight = cssHeight - (initial.bottom - initial.top - initial.map.height);
+  if (mapHeight < 240) throw new Error("The capture region leaves insufficient map height at this output size.");
+  style.textContent += `.flight-replay-map {height:${mapHeight}px!important}`;
+  for (const button of doc.querySelectorAll('button[aria-label="Palette lab"]')) button.style.display = "none";
+  await settle();
+  const { map, top } = bounds();
+  return { x: Math.round(map.x + (map.width - cssWidth) / 2), y: Math.round(top), width: cssWidth, height: cssHeight };
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function finite(value, name) { assert(Number.isFinite(value), `${name} must be a finite number.`); }
+
+function validateParameters(project) {
+  const { width, height, fps, deviceScaleFactor } = project.output ?? {};
+  assert(Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0 && width % 2 === 0 && height % 2 === 0, "Output width and height must be positive even integers.");
+  assert(Number.isInteger(fps) && fps > 0 && fps <= 120, "Output fps must be from 1 to 120.");
+  assert([1, 2, 3].includes(deviceScaleFactor) && width % deviceScaleFactor === 0 && height % deviceScaleFactor === 0, "Output size must divide exactly by the device scale factor (1, 2 or 3).");
+  assert(project.version === 1 && Array.isArray(project.scenes) && project.scenes.length, "Provide a version 1 capture project with at least one scene.");
+  const names = new Set();
+  const viewport = captureViewport(project.output);
+  for (const scene of project.scenes) {
+    const prefix = `Scene ${scene.id}`;
+    assert(typeof scene.id === "string" && /^[a-z0-9][a-z0-9-]*$/.test(scene.id) && !names.has(scene.id), `${prefix}: use a unique filename-safe ID.`);
+    names.add(scene.id);
+    assert(typeof scene.flightId === "string" && /^[A-Za-z0-9_-]+$/.test(scene.flightId), `${prefix}: invalid source flight ID.`);
+    assert(REGIONS.includes(scene.region), `${prefix}: invalid capture region.`);
+    assert(SPEEDS.includes(scene.speed) && BASEMAPS.includes(scene.basemap) && ["full", "elapsed"].includes(scene.track), `${prefix}: invalid playback speed, map or track setting.`);
+    finite(scene.duration, `${prefix} duration`);
+    assert(scene.duration > 0 && Math.round(scene.duration * fps) >= 2, `${prefix}: duration must cover at least two frames.`);
+    assert(Array.isArray(scene.keyframes) && scene.keyframes.length >= 2, `${prefix}: provide at least two keyframes.`);
+    assert(scene.keyframes[0].at === 0 && scene.keyframes.at(-1).at === scene.duration, `${prefix}: keyframes must cover the complete scene duration.`);
+    let previous = -Infinity;
+    for (const keyframe of scene.keyframes) {
+      finite(keyframe.at, `${prefix} keyframe time`);
+      finite(keyframe.replayTime, `${prefix} replay time`);
+      assert(keyframe.at > previous, `${prefix}: keyframe times must increase.`);
+      previous = keyframe.at;
+      const camera = keyframe.camera;
+      assert(camera && (camera.center === null || (Array.isArray(camera.center) && camera.center.length === 2)), `${prefix}: camera center must be null (pilot) or [longitude, latitude].`);
+      for (const value of [camera.zoom, camera.bearing, camera.pitch, ...(camera.center ?? [])]) finite(value, `${prefix} camera`);
+      assert(camera.zoom >= 0 && camera.zoom <= 22 && camera.pitch >= 0 && camera.pitch <= 80, `${prefix}: camera zoom or pitch out of range.`);
+      if (camera.center !== null) assert(Math.abs(camera.center[0]) <= 180 && Math.abs(camera.center[1]) <= 85, `${prefix}: invalid longitude/latitude.`);
+      if (camera.elevation !== undefined) finite(camera.elevation, `${prefix} camera elevation`);
+      if (camera.padding) for (const side of ["top", "bottom", "left", "right"]) assert(Number.isFinite(camera.padding[side]) && camera.padding[side] >= 0, `${prefix}: invalid camera padding.`);
+      assert(EASINGS.includes(keyframe.ease ?? "smoothstep") && EASINGS.includes(keyframe.replayEase ?? "linear"), `${prefix}: invalid keyframe easing.`);
+      if (keyframe.crop) {
+        const { x, y, width: w, height: h } = keyframe.crop;
+        assert([x, y, w, h].every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= viewport.width + 0.01 && y + h <= viewport.height + 0.01, `${prefix}: crop must fit inside the viewer.`);
+        assert(Math.abs(w * height / width - h) < 0.05, `${prefix}: crop must match the output aspect ratio.`);
+      }
+    }
+    for (const keyframe of scene.keyframes) {
+      const camera = scene.keyframes[0].camera;
+      assert((keyframe.camera.center === null) === (camera.center === null), `${prefix}: use the same target type (pilot or geographic center) throughout a clip.`);
+      assert((keyframe.camera.elevation === undefined) === (camera.elevation === undefined) && Boolean(keyframe.camera.padding) === Boolean(camera.padding), `${prefix}: supply optional elevation and padding consistently in all keyframes.`);
+    }
+    for (const event of scene.xc ?? []) assert(Number.isFinite(event.at) && event.at >= 0 && event.at <= scene.duration && ROUTES.includes(event.shape), `${prefix}: invalid XC event.`);
+    for (const event of scene.selection ?? []) assert(Number.isFinite(event.at) && event.at >= 0 && event.at <= scene.duration && typeof event.flightId === "string", `${prefix}: invalid pilot selection event.`);
+  }
+  return project;
+}
+
+function ease(t, mode) {
+  if (mode === "smoothstep") return t * t * (3 - 2 * t);
+  if (mode === "smootherstep") return t * t * t * (10 + t * (-15 + 6 * t));
+  return t;
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+function latest(events, t) { return events?.filter(event => event.at <= t).sort((a, b) => b.at - a.at)[0]; }
+
+/** Evaluate a single requested frame. No image interpolation occurs here. */
+function frameAt(scene, time, defaultCrop) {
+  const t = Math.max(0, Math.min(scene.duration, time));
+  const index = Math.max(1, scene.keyframes.findIndex(frame => frame.at >= t));
+  const a = scene.keyframes[index - 1], b = scene.keyframes[index];
+  const progress = (t - a.at) / (b.at - a.at);
+  const c = ease(progress, b.ease ?? "smoothstep"), r = ease(progress, b.replayEase ?? "linear");
+  const ca = a.camera, cb = b.camera;
+  const camera = {
+    center: ca.center === null ? null : [lerp(ca.center[0], cb.center[0], c), lerp(ca.center[1], cb.center[1], c)],
+    zoom: lerp(ca.zoom, cb.zoom, c), pitch: lerp(ca.pitch, cb.pitch, c), bearing: lerp(ca.bearing, cb.bearing, c),
+  };
+  if (ca.elevation !== undefined) camera.elevation = lerp(ca.elevation, cb.elevation, c);
+  if (ca.padding) camera.padding = Object.fromEntries(Object.keys(ca.padding).map(side => [side, lerp(ca.padding[side], cb.padding[side], c)]));
+  const cropA = a.crop ?? defaultCrop, cropB = b.crop ?? defaultCrop;
+  const crop = cropA && cropB ? Object.fromEntries(["x", "y", "width", "height"].map(key => [key, lerp(cropA[key], cropB[key], c)])) : undefined;
+  return {
+    time: lerp(a.replayTime, b.replayTime, r), camera,
+    selectedFlightId: latest(scene.selection, t)?.flightId ?? scene.selectedFlightId ?? scene.flightId,
+    xcShape: latest(scene.xc, t)?.shape ?? null,
+    photoId: null,
+    ...(crop ? { crop } : {}),
+  };
+}
+
+/** Simulate geotag encounters in output seconds, so the native photo preview
+ * holds for the same amount of video time on a fast or slow capture machine. */
+function photoForFrame(scene, photos, frame, previous, active, seconds) {
+  if (!scene.photos?.enabled) return null;
+  const match = photos.filter(photo => (!scene.photos.filenames?.length || scene.photos.filenames.includes(photo.filename)) && previous < photo.time && frame.time >= photo.time);
+  if (match.length) return { id: match[0].id, until: seconds + (scene.photos.holdSeconds ?? 2.5) };
+  return active && seconds < active.until ? active : null;
+}
+
+const boot=window.captureBootstrap, offline=boot.offline, project=structuredClone(boot.project);
+const $=id=>document.getElementById(id), video=$('video');
+let index=0, playhead=0, selectedKeyframe=null, polling=false;
+const storageKey=`leaf-capture-studio:${location.pathname}`;
+if(offline){try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved?.version===1&&saved.scenes?.length)Object.assign(project,saved)}catch{}}
+const current=()=>project.scenes[index];
+const format=n=>Number(n||0).toFixed(2)+' s';
+function status(message,error=false){$('status').textContent=message;$('status').className='status'+(error?' error':'')}
+function store(){if(offline){try{localStorage.setItem(storageKey,JSON.stringify(project))}catch{}}$('raw').value=JSON.stringify(current(),null,2); $('projectMeta').textContent=`${project.output.width} × ${project.output.height} · ${project.output.fps} fps · ${project.scenes.length} scenes`;$('sceneTitle').textContent=current().title||current().id;$('sceneInfo').textContent=`Flight ${current().flightId} · ${current().duration}s · ${current().region}`;}
+function el(tag,attrs={},text=''){const node=document.createElement(tag);for(const [k,v] of Object.entries(attrs))if(k==='className')node.className=v;else node[k]=v;if(text)node.textContent=text;return node}
+function label(parent,title,value,type,change,opts={}){const item=el('label',{},title);let input;if(type==='select'){input=el('select');for(const key of opts.options){const option=el('option',{value:String(key)},String(key));input.append(option)}input.value=String(value)}else if(type==='textarea'){input=el('textarea',{value:value??''})}else{input=el('input',{type,value:value??'',step:opts.step??(type==='number'?'any':undefined)})}input.addEventListener('change',()=>{change(type==='number'?Number(input.value):input.value);store()});item.append(input);parent.append(item);return input}
+function check(parent,title,value,change){const item=el('label',{className:'check'});const input=el('input',{type:'checkbox',checked:Boolean(value)});input.onchange=()=>{change(input.checked);store()};item.append(input,document.createTextNode(title));parent.append(item)}
+function row(parent,kind='row'){const div=el('div',{className:kind});parent.append(div);return div}
+function refreshNavigation(){const nav=$('scenes');nav.replaceChildren();project.scenes.forEach((scene,i)=>{const button=el('button',{className:'scene'+(i===index?' active':'')},`${i+1}. ${scene.title||scene.id}`);button.append(el('small',{},`${scene.flightId} · ${scene.duration}s · ${scene.region}`));button.onclick=()=>select(i);nav.append(button)})}
+function refreshOutput(){const panel=$('outputFields');panel.replaceChildren();for(const [key,title] of [['width','Width'],['height','Height'],['fps','Frame rate'],['deviceScaleFactor','Pixel ratio']])label(panel,title,project.output[key],'number',v=>{project.output[key]=v;if(!offline)void openViewer()});$('takeFolder').value=project.outputDir||'clips';$('takeFolder').onchange=()=>{project.outputDir=$('takeFolder').value;store();if(offline)loadVideo()};$('folderHint').textContent=offline?'Export JSON to use a different take folder.':'Clips are saved in the chosen take folder.'}
+function updatePlayhead(value){
+  playhead=Math.max(0,Math.min(current().duration,value));
+  $('playhead').value=playhead;
+  $('videoTime').textContent=$('feedbackTime').textContent=format(playhead);
+}
+function seek(value){
+  video.pause();
+  updatePlayhead(value);
+  if(Number.isFinite(video.duration))video.currentTime=Math.min(playhead,video.duration);
+  if(!offline){stopLivePlayback();void drawFrame(playhead,true)}
+}
+function loadVideo(){
+  const scene=current(),prefix=offline?`${project.outputDir||'clips'}/`:boot.clipPrefix;
+  const src=prefix+scene.id+'.mp4'+(offline?'':'?v='+Date.now());
+  video.src=src;$('clipLink').href=src;$('clipLink').download=scene.id+'.mp4';$('missing').hidden=true;
+}
+video.onerror=()=>{$('missing').hidden=false};
+video.onloadeddata=()=>{$('missing').hidden=true;if(offline&&playhead>0)seek(playhead)};
+video.ontimeupdate=()=>{if(offline&&!video.paused)updatePlayhead(video.currentTime)};
+function updatePlayButton(){
+  const playing=offline?!video.paused:livePlaying;
+  $('playToggle').textContent=playing?'❚❚':'▶';
+  $('playToggle').setAttribute('aria-label',playing?'Pause clip':'Play clip');
+}
+video.onplay=video.onpause=()=>{if(offline)updatePlayButton()};
+video.onended=()=>{if(offline){updatePlayhead(Math.min(video.duration,current().duration));updatePlayButton()}};
+$('playToggle').onclick=async()=>{
+  if(!offline){await toggleLivePlayback();return}
+  if(!video.paused){video.pause();return}
+  if(playhead>=current().duration||video.ended)seek(0);
+  try{await video.play()}catch(error){status(error.message,true)}
+};
+video.onclick=()=>{if(offline)$('playToggle').click()};
+$('playhead').oninput=()=>{
+  const at=Number($('playhead').value);
+  if(selectedKeyframe&&Math.abs(selectedKeyframe.at-at)>0.001){selectedKeyframe=null;refreshMarkers();refreshKeyframe()}
+  seek(at)
+};
+$('fullscreen').onclick=()=>{if(offline){if(video.requestFullscreen)void video.requestFullscreen()}else if(document.fullscreenElement)void document.exitFullscreen();else void $('viewerStage').requestFullscreen()};
+function refreshFields(){const s=current(),panel=$('sceneFields');panel.replaceChildren();const source=row(panel);label(source,'Source flight ID',s.flightId,'text',v=>{s.flightId=v;refreshNavigation();if(!offline)void openViewer()});label(source,'Duration (seconds)',s.duration,'number',v=>{if(v<=s.keyframes.at(-2).at){status('Duration must extend beyond the preceding keyframe.',true);refreshFields();return}s.duration=v;s.keyframes.at(-1).at=v;seek(Math.min(playhead,v));refreshMarkers();refreshKeyframe();refreshNavigation()});label(panel,'Scene title',s.title??s.id,'text',v=>{s.title=v;$('sceneTitle').textContent=v;refreshNavigation()});const a=row(panel);label(a,'Capture region',s.region,'select',v=>{s.region=v;refreshNavigation();if(!offline)void openViewer()},{options:['map','profile','timeline','statistics']});label(a,'Basemap',s.basemap,'select',v=>{s.basemap=v;if(!offline)void openViewer()},{options:['satellite','hybrid','topo','monochrome','streets']});const b=row(panel);label(b,'Playback speed',s.speed,'select',v=>{s.speed=Number(v);if(!offline)void openViewer()},{options:[1,4,8,16,32,64,128]});label(b,'Track',s.track,'select',v=>{s.track=v;if(!offline)void openViewer()},{options:['full','elapsed']});check(panel,'Expand the entire day',s.dayExpanded,v=>{s.dayExpanded=v;if(!offline)void openViewer()});label(panel,'Companion flight IDs (comma separated)',(s.visibleFlightIds??[]).join(', '),'text',v=>{s.visibleFlightIds=v.split(',').map(x=>x.trim()).filter(Boolean);delete s.visiblePilots;if(!offline)void openViewer()});const link=el('a',{className:'source-link',target:'_blank',href:`${project.baseUrl}/flights/${encodeURIComponent(s.flightId)}`},'Open source replay in Leaf Log');panel.append(link)}
+function refreshMarkers(){
+  const s=current(),panel=$('keyMarkers');
+  $('playhead').max=s.duration;
+  panel.replaceChildren();
+  for(const key of s.keyframes){
+    const marker=el('button',{className:'key-marker',type:'button',title:'Keyframe at '+format(key.at)});
+    marker.style.left=(key.at/s.duration*100)+'%';
+    marker.setAttribute('aria-label','Keyframe at '+format(key.at));
+    marker.setAttribute('aria-pressed',String(key===selectedKeyframe));
+    marker.onclick=()=>selectKeyframe(key,true);
+    panel.append(marker);
+  }
+}
+function selectKeyframe(key,focus=false){
+  selectedKeyframe=key;
+  seek(key.at);
+  refreshMarkers();
+  refreshKeyframe();
+  if(focus)$('keyMarkers').querySelector('[aria-pressed=true]')?.focus();
+}
+function refreshKeyframe(){
+  const key=selectedKeyframe,s=current(),panel=$('keyframeFields');
+  $('keyframePanel').hidden=!key;panel.replaceChildren();
+  if(!key)return;
+  $('keyframeTitle').textContent='Keyframe · '+format(key.at);
+  const fixed=key.camera.center!==null, keyIndex=s.keyframes.indexOf(key), endpoint=keyIndex===0||keyIndex===s.keyframes.length-1;
+  $('keyframeHint').textContent=(fixed?'Fixed geographic view.':'Tracks the selected pilot.')+(offline?' Open the live studio to position the camera visually.':' Adjust the live map or crop, then save this view.');
+  $('deleteKeyframe').disabled=s.keyframes.length<=2||polling;
+  $('deleteKeyframe').title=s.keyframes.length<=2?'A clip requires a start and end keyframe.':'Delete selected keyframe (Delete)';
+  const timing=row(panel);
+  const atInput=label(timing,'Clip time (s)',key.at,'number',v=>{
+    if(!Number.isFinite(v)||v<=s.keyframes[keyIndex-1].at||v>=s.keyframes[keyIndex+1].at){status('Keyframe time must remain between its neighbors.',true);refreshKeyframe();return}
+    key.at=v;selectKeyframe(key)
+  });
+  atInput.disabled=endpoint;
+  label(timing,'Flight replay time (s)',key.replayTime,'number',v=>key.replayTime=v);
+  if(fixed){
+    const coords=row(panel);
+    label(coords,'Longitude',key.camera.center[0],'number',v=>key.camera.center[0]=v);
+    label(coords,'Latitude',key.camera.center[1],'number',v=>key.camera.center[1]=v);
+  }
+  const camera=row(panel,'row three');
+  for(const field of ['zoom','bearing','pitch'])label(camera,field[0].toUpperCase()+field.slice(1),key.camera[field],'number',v=>key.camera[field]=v);
+  if(key.crop)panel.append(el('p',{className:'muted'},`Crop: ${Math.round(key.crop.width)} × ${Math.round(key.crop.height)} pixels at ${Math.round(key.crop.x)}, ${Math.round(key.crop.y)}`));
+  const easing=row(panel);
+  label(easing,'Camera easing',key.ease??'smoothstep','select',v=>key.ease=v,{options:['linear','smoothstep','smootherstep']});
+  label(easing,'Replay easing',key.replayEase??'linear','select',v=>key.replayEase=v,{options:['linear','smoothstep','smootherstep']});
+}
+function deleteKeyframe(){
+  const s=current(),keys=s.keyframes;
+  if(!selectedKeyframe||keys.length<=2||polling)return;
+  keys.splice(keys.indexOf(selectedKeyframe),1);
+  keys[0].at=0;keys.at(-1).at=s.duration;
+  selectedKeyframe=null;refreshMarkers();refreshKeyframe();store();status('Keyframe deleted');
+  if(!offline){seek(playhead);void request('/api/save',{project}).catch(error=>status(error.message,true))}
+  $('playhead').focus();
+}
+$('deleteKeyframe').onclick=deleteKeyframe;
+$('closeKeyframe').onclick=()=>{selectedKeyframe=null;refreshMarkers();refreshKeyframe()};
+document.addEventListener('keydown',event=>{
+  if(event.key==='Delete'&&selectedKeyframe&&!event.target.closest('input,textarea,select,[contenteditable]')){
+    event.preventDefault();deleteKeyframe()
+  }
+});
+function addInterpolatedKeyframe(at){
+  const keys=current().keyframes,i=keys.findIndex(key=>key.at>at),a=keys[i-1],b=keys[i],k=structuredClone(a);
+  const t=(at-a.at)/(b.at-a.at);
+  const eased=mode=>mode==='smoothstep'?t*t*(3-2*t):mode==='smootherstep'?t*t*t*(10+t*(-15+6*t)):t;
+  const lerp=(a,b,p)=>a+(b-a)*p,c=eased(b.ease??'smoothstep');
+  k.at=at;k.replayTime=lerp(a.replayTime,b.replayTime,eased(b.replayEase??'linear'));
+  for(const field of ['zoom','bearing','pitch','elevation'])if(a.camera[field]!==undefined)k.camera[field]=lerp(a.camera[field],b.camera[field],c);
+  if(k.camera.center)k.camera.center=a.camera.center.map((v,j)=>lerp(v,b.camera.center[j],c));
+  if(k.camera.padding)for(const side of Object.keys(k.camera.padding))k.camera.padding[side]=lerp(a.camera.padding[side],b.camera.padding[side],c);
+  keys.splice(i,0,k);selectKeyframe(k);store();
+}
+function refreshExtras(){const panel=$('extraFields'),s=current();panel.replaceChildren();panel.append(el('h3',{},'Feature events'));label(panel,'XC route events — JSON',JSON.stringify(s.xc??[],null,2),'textarea',v=>{try{s.xc=JSON.parse(v)}catch{status('Invalid XC event JSON',true)}});label(panel,'Selected flight events — JSON',JSON.stringify(s.selection??[],null,2),'textarea',v=>{try{s.selection=JSON.parse(v)}catch{status('Invalid selection JSON',true)}});check(panel,'Show geotag encounters',s.photos?.enabled,v=>{s.photos??={};s.photos.enabled=v});label(panel,'Photo filenames (optional comma separated)',(s.photos?.filenames??[]).join(', '),'text',v=>{s.photos??={};s.photos.filenames=v.split(',').map(x=>x.trim()).filter(Boolean)});label(panel,'Photo hold (video seconds)',s.photos?.holdSeconds??2.5,'number',v=>{s.photos??={};s.photos.holdSeconds=v});$('notes').value=s.notes??'';$('notes').onchange=()=>{s.notes=$('notes').value;store()}}
+function refreshComments(){const panel=$('comments'),s=current();panel.replaceChildren();for(const [i,n] of (s.feedback??[]).entries()){const item=el('div',{className:'note'});const jump=el('button',{className:'secondary'},format(n.at));jump.onclick=()=>seek(n.at);item.append(jump,el('p',{},n.text));const remove=el('button',{className:'secondary'},'×');remove.onclick=()=>{s.feedback.splice(i,1);refreshComments();store()};item.append(remove);panel.append(item)}}
+async function showPreviews(){if(offline)return;const sceneId=current().id;try{const names=await(await fetch(boot.apiPrefix+'/api/previews?scene='+encodeURIComponent(sceneId))).json();if(sceneId!==current().id)return;const panel=$('previewFrames');panel.replaceChildren();$('previewPanel').hidden=!names.length;for(const name of names){const preview=el('a',{href:boot.apiPrefix+'/previews/'+encodeURIComponent(name),target:'_blank'});const img=el('img',{src:preview.href,alt:name,style:'width:100%;border-radius:4px'});preview.append(img,el('small',{className:'muted'},name.split('-preview-').at(-1).replace('.png','')+' s'));panel.append(preview)}}catch{$('previewPanel').hidden=true}}
+function select(i){if(savingView)return;index=i;selectedKeyframe=null;video.pause();refreshNavigation();refreshFields();refreshMarkers();refreshKeyframe();refreshExtras();refreshComments();updatePlayhead(0);loadVideo();store();void showPreviews();if(!offline)void openViewer()}
+$('addKeyframe').onclick=()=>{
+  const at=playhead===current().duration?playhead:Math.min(current().duration,Math.round(playhead*project.output.fps)/project.output.fps);
+  const existing=current().keyframes.find(key=>Math.abs(key.at-at)<0.000001);
+  if(offline){if(existing)selectKeyframe(existing);else addInterpolatedKeyframe(at);return}
+  void saveCurrentView(at);
+};
+$('positionKeyframe').onclick=()=>{if(offline){location.href=$('liveLink').href;return}if(selectedKeyframe)void saveCurrentView(selectedKeyframe.at)};
+$('addFeedback').onclick=()=>{const text=$('feedback').value.trim();if(!text)return;current().feedback??=[];current().feedback.push({at:Number(playhead.toFixed(3)),text});$('feedback').value='';refreshComments();store()};
+$('applyRaw').onclick=()=>{try{const scene=JSON.parse($('raw').value);if(scene.id!==current().id||!scene.keyframes?.length)throw Error('Keep the scene ID and provide keyframes.');project.scenes[index]=scene;select(index);status('Scene JSON applied')}catch(e){status(e.message,true)}};
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify(project,null,2)+'\n'],{type:'application/json'});const a=el('a',{href:URL.createObjectURL(blob),download:'capture-parameters.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);status('Exported parameters and feedback')};
+async function request(route,payload){const response=await fetch(boot.apiPrefix+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.error||'Request failed');return data}
+$('save').onclick=async()=>{store();if(offline){status('Saved in this browser. Export JSON to use on another machine.');return}try{await request('/api/save',{project});status('Parameters saved')}catch(e){status(e.message,true)}};
+function setBusy(busy){
+  polling=busy;
+  for(const id of ['save','applyRaw'])$(id).disabled=busy;
+  $('scenes').inert=$('sceneFields').inert=$('keyframeFields').inert=$('extraFields').inert=busy;
+  $('outputFields').inert=$('takeFolder').inert=busy;
+  $('keyMarkers').inert=busy;
+  updateViewerButtons();
+  $('deleteKeyframe').disabled=busy||current().keyframes.length<=2;
+  if(busy){
+    $('jobPanel').hidden=false;
+    $('jobTitle').textContent='Capture progress';
+    $('jobLog').textContent='Starting capture…';
+  }
+}
+async function render(ids,preview=false){
+  if(offline||polling)return;
+  setBusy(true);
+  try{
+    await request('/api/render',{project,ids,preview});
+    status(preview?'Rendering keyframe previews…':'Rendering native frames…');
+    await poll();
+  }catch(error){setBusy(false);status(error.message,true)}
+}
+async function poll(){
+  try{
+    const data=await(await fetch(boot.apiPrefix+'/api/status')).json();
+    $('jobLog').textContent=data.log||'Starting capture…';
+    $('jobLog').scrollTop=$('jobLog').scrollHeight;
+    if(data.running){setTimeout(poll,750);return}
+    setBusy(false);
+    status(data.result===0?'Capture complete':'Capture stopped; see log',data.result!==0);
+    if(data.preview)void showPreviews();else{$('renderReview').open=true;loadVideo()}
+  }catch(error){setBusy(false);status(error.message,true)}
+}
+$('previewScene').onclick=()=>render([current().id],true);$('renderScene').onclick=()=>render([current().id]);$('renderAll').onclick=()=>render([]);
+// The live viewer is a same-origin iframe of the actual local application.
+// All camera and replay operations use the same bridge as the native renderer.
+let viewerGeneration = 0, liveApi = null, defaultCrop = null, workingCrop = null;
+let viewerScale = 1, pendingFrame = null, drawing = null, livePlaying = false;
+let baseline = null, followOverride = false, viewerLoading = false, savingView = false;
+const viewerFrame = $("flightViewer");
+
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+async function until(test, message, generation) {
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline && generation === viewerGeneration) {
+    const result = test();
+    if (result) return result;
+    await wait(100);
+  }
+  throw Error(message);
+}
+
+function fitViewer() {
+  if (offline) return;
+  const area = $("viewerStage"), surface = $("viewerSurface"), viewport = captureViewport(project.output);
+  viewerScale = Math.min(area.clientWidth / viewport.width, Math.max(330, window.innerHeight - (document.fullscreenElement ? 0 : 285)) / viewport.height);
+  if (!(viewerScale > 0)) return;
+  surface.style.width = viewport.width * viewerScale + "px";
+  surface.style.height = viewport.height * viewerScale + "px";
+  viewerFrame.style.width = viewport.width + "px";
+  viewerFrame.style.height = viewport.height + "px";
+  viewerFrame.style.transform = `scale(${viewerScale})`;
+  showCrop();
+}
+
+function showCrop() {
+  const element = $("cropFrame");
+  element.hidden = !workingCrop;
+  if (!workingCrop) return;
+  for (const [key, value] of Object.entries({ left: workingCrop.x, top: workingCrop.y, width: workingCrop.width, height: workingCrop.height })) element.style[key] = value * viewerScale + "px";
+}
+
+function updateViewerButtons() {
+  const disabled = offline || !liveApi || viewerLoading || savingView || polling;
+  $("addKeyframe").disabled = offline ? polling : disabled;
+  $("positionKeyframe").disabled = offline ? polling : disabled;
+  $("resetCrop").disabled = disabled;
+  $("followPilot").disabled = disabled;
+  $("playToggle").disabled = offline ? false : disabled;
+  $("renderScene").disabled = $("renderAll").disabled = $("previewScene").disabled = offline || polling || viewerLoading || savingView;
+  $("refreshViewer").disabled = viewerLoading || savingView || polling;
+  for (const id of ["scenes", "sceneFields", "outputFields", "takeFolder", "keyMarkers", "keyframeFields", "extraFields"]) $(id).inert = savingView || polling;
+  $("playhead").disabled = savingView;
+}
+
+function viewerSettings(scene) {
+  return { basemap: scene.basemap, track: scene.track, speed: scene.speed, dayExpanded: scene.dayExpanded ?? false };
+}
+
+async function openViewer() {
+  if (offline) return;
+  const generation = ++viewerGeneration, scene = current();
+  stopLivePlayback();
+  liveApi = null; pendingFrame = null; drawing = null; defaultCrop = workingCrop = null;
+  viewerLoading = true;
+  $("viewerLoading").hidden = false;
+  $("viewerLoading").textContent = "Opening the real flight viewer…";
+  $("viewerSurface").hidden = true;
+  viewerFrame.src = "about:blank";
+  updateViewerButtons();
+  try {
+    const result = await request("/api/viewer", { project, sceneId: scene.id });
+    if (generation !== viewerGeneration) return;
+    viewerFrame.src = result.src;
+    // The iframe is resized before its layout is measured, so browser layout
+    // and the output capture viewport have identical CSS dimensions.
+    $("viewerSurface").hidden = false;
+    fitViewer();
+    const api = await until(() => {
+      const candidate = viewerFrame.contentWindow?.leafReplayCapture;
+      return candidate?.state().flightId === scene.flightId && candidate.state().selectedFlightId ? candidate : null;
+    }, "The flight viewer did not load. Check the local app and source flight ID.", generation);
+    const settings = viewerSettings(scene);
+    await api.prepare(settings);
+    await until(() => { const state = api.state(); return !state.discovering && state.basemap === settings.basemap && state.dayExpanded === settings.dayExpanded; }, "Flight discovery did not finish.", generation);
+    if (generation !== viewerGeneration) return;
+    const available = api.state().flights;
+    const visibleFlightIds = scene.visibleFlightIds?.filter(id => available.some(flight => flight.id === id));
+    const visiblePilots = scene.visiblePilots?.filter(id => available.some(flight => flight.ownerId === id || flight.name === id));
+    if (visibleFlightIds || visiblePilots) await api.prepare({ ...settings, visibleFlightIds, visiblePilots });
+    defaultCrop = await layoutReplay({ output: project.output, region: scene.region }, viewerFrame.contentDocument);
+    await until(() => api.state().ready, "The terrain and flight tracks did not finish loading.", generation);
+    if (generation !== viewerGeneration) return;
+    liveApi = api;
+    $("viewerLoading").hidden = true;
+    fitViewer();
+    viewerLoading = false;
+    updateViewerButtons();
+    await drawFrame(playhead, true);
+    status("Drag the map or crop and save a keyframe.");
+  } catch (error) {
+    if (generation !== viewerGeneration) return;
+    liveApi = null; viewerLoading = false;
+    $("viewerLoading").hidden = false;
+    $("viewerSurface").hidden = true;
+    $("viewerLoading").textContent = error.message;
+    updateViewerButtons();
+    status(error.message, true);
+  }
+}
+
+function usablePreview(scene, at, snapshot) {
+  const frame = frameAt(scene, at, defaultCrop);
+  frame.time = Math.max(snapshot.start, Math.min(snapshot.end, frame.time));
+  const selected = snapshot.flights.find(flight => flight.id === frame.selectedFlightId && flight.visible && flight.loaded);
+  if (!selected) frame.selectedFlightId = scene.flightId;
+  if (frame.xcShape && !selected?.xcShapes.includes(frame.xcShape)) frame.xcShape = null;
+  if (scene.photos?.enabled) {
+    // Preview photo encounters consistently when scrubbing in either direction.
+    const photo = snapshot.photos.filter(photo => !scene.photos.filenames?.length || scene.photos.filenames.includes(photo.filename))
+      .find(photo => {
+        // Invert the monotonic section of the scripted timeline to find the
+        // output time of the encounter, then apply the requested hold.
+        const frames = scene.keyframes;
+        const i = frames.findIndex((key, index) => index > 0 && frames[index - 1].replayTime <= photo.time && key.replayTime >= photo.time);
+        if (i < 1) return false;
+        let low = frames[i - 1].at, high = frames[i].at;
+        for (let iteration = 0; iteration < 18; iteration++) {
+          const middle = (low + high) / 2;
+          if (frameAt(scene, middle).time < photo.time) low = middle; else high = middle;
+        }
+        return at >= high && at < high + (scene.photos.holdSeconds ?? 2.5);
+      });
+    if (photo) frame.photoId = photo.id;
+  }
+  return frame;
+}
+
+function drawFrame(at, release = true) {
+  if (!liveApi || savingView) return Promise.resolve();
+  pendingFrame = { at, release };
+  if (drawing) return drawing;
+  const generation = viewerGeneration, api = liveApi;
+  const task = (async () => {
+    while (pendingFrame && generation === viewerGeneration) {
+      const command = pendingFrame;
+      pendingFrame = null;
+      const frame = usablePreview(current(), command.at, api.state());
+      await api.frame(frame, true);
+      if (generation !== viewerGeneration) return;
+      workingCrop = structuredClone(frame.crop ?? defaultCrop);
+      showCrop();
+      if (command.release && !pendingFrame) {
+        api.release();
+        await wait(50);
+        baseline = api.state().map?.camera;
+        followOverride = false;
+        $("followPilot").checked = current().keyframes[0].camera.center === null;
+      }
+    }
+  })().catch(error => {
+    if (generation === viewerGeneration) { stopLivePlayback(); status(error.message, true); }
+  }).finally(() => { if (generation === viewerGeneration) drawing = null; });
+  drawing = task;
+  return task;
+}
+
+function stopLivePlayback() {
+  livePlaying = false;
+  if (liveApi && !drawing) {
+    try { liveApi.release(); } catch { /* a frame is finishing */ }
+  }
+  if (!offline) updatePlayButton();
+}
+
+async function toggleLivePlayback() {
+  if (!liveApi || savingView || viewerLoading) return;
+  if (livePlaying) {
+    stopLivePlayback();
+    await drawFrame(playhead, true);
+    return;
+  }
+  if (playhead >= current().duration) updatePlayhead(0);
+  const start = performance.now(), from = playhead, generation = viewerGeneration;
+  livePlaying = true;
+  updatePlayButton();
+  while (livePlaying && generation === viewerGeneration) {
+    const at = Math.min(current().duration, from + (performance.now() - start) / 1000);
+    updatePlayhead(at);
+    await drawFrame(at, at >= current().duration);
+    if (at >= current().duration) { stopLivePlayback(); break; }
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+}
+
+const wrapLongitude = longitude => ((((longitude + 180) % 360) + 360) % 360) - 180;
+function cameraFromState(camera, reference, follow) {
+  const result = { center: follow ? null : camera.center.map((value, i) => i === 0 ? wrapLongitude(value) : value), zoom: camera.zoom, pitch: camera.pitch, bearing: reference.bearing + wrapLongitude(camera.bearing - reference.bearing) };
+  if (!follow) { result.elevation = camera.elevation; result.padding = camera.padding; }
+  return result;
+}
+
+async function saveCurrentView(at) {
+  if (!liveApi || savingView || viewerLoading || polling) return;
+  const generation = viewerGeneration, scene = current(), api = liveApi;
+  stopLivePlayback();
+  if (drawing) await drawing;
+  if (generation !== viewerGeneration || savingView || scene !== current()) return;
+  if (api.state().discovering) { status("Wait for the additional flights to load.", true); return; }
+  const snapshot = api.state(), crop = structuredClone(workingCrop ?? defaultCrop);
+  if (!snapshot.map?.camera?.center) return;
+  const movedCenter = baseline?.center && Math.hypot(snapshot.map.camera.center[0] - baseline.center[0], snapshot.map.camera.center[1] - baseline.center[1]) > 0.0001;
+  const follow = $("followPilot").checked && (followOverride || !movedCenter);
+  savingView = true;
+  updateViewerButtons();
+  try {
+    const original = frameAt(scene, at, defaultCrop);
+    const existing = scene.keyframes.find(key => Math.abs(key.at - at) < 1e-6);
+    const camera = cameraFromState(snapshot.map.camera, original.camera, follow);
+    const keys = [];
+    const convert = !follow && scene.keyframes.some(key => key.camera.center === null || key.camera.elevation === undefined || !key.camera.padding);
+    for (const key of scene.keyframes) {
+      if (key === existing) continue;
+      const replayTime = Math.max(snapshot.start, Math.min(snapshot.end, key.replayTime));
+      let nextCamera = key.camera;
+      if (convert) {
+        const resolved = await api.frame(usablePreview(scene, key.at, snapshot), true);
+        nextCamera = cameraFromState(resolved.camera, key.camera, false);
+      } else if (follow) nextCamera = { center: null, zoom: key.camera.zoom, bearing: key.camera.bearing, pitch: key.camera.pitch };
+      keys.push({ ...key, replayTime, camera: nextCamera });
+    }
+    if (generation !== viewerGeneration) return;
+    keys.push({ ...existing, at, replayTime: snapshot.time, camera, crop });
+    keys.sort((a, b) => a.at - b.at);
+    const visible = new Set(snapshot.flights.filter(flight => flight.visible && flight.loaded).map(flight => flight.id));
+    const selection = (scene.selection ?? []).filter(event => event.at !== at && visible.has(event.flightId));
+    if (snapshot.selectedFlightId) selection.push({ at, flightId: snapshot.selectedFlightId });
+    const xc = (scene.xc ?? []).filter(event => event.at !== at);
+    if (snapshot.xcShape !== original.xcShape || scene.xc?.some(event => event.at === at)) xc.push({ at, shape: snapshot.xcShape ?? null });
+    const updated = { ...scene, keyframes: keys, basemap: snapshot.basemap, track: snapshot.track ?? scene.track, speed: snapshot.speed ?? scene.speed, dayExpanded: snapshot.dayExpanded, visibleFlightIds: [...visible].filter(id => id !== scene.flightId), selection: selection.sort((a, b) => a.at - b.at), xc: xc.sort((a, b) => a.at - b.at) };
+    delete updated.visiblePilots;
+    const updatedProject = { ...project, scenes: project.scenes.map(item => item === scene ? updated : item) };
+    validateParameters(updatedProject);
+    await request("/api/save", { project: updatedProject });
+    project.scenes[index] = updated;
+    selectedKeyframe = keys.find(key => key.at === at);
+    updatePlayhead(at);
+    refreshMarkers(); refreshKeyframe(); refreshFields(); refreshExtras(); refreshNavigation(); store();
+    status("Keyframe saved.");
+  } catch (error) { status(error.message, true); }
+  finally {
+    savingView = false;
+    updateViewerButtons();
+    if (generation === viewerGeneration) await drawFrame(playhead, true);
+  }
+}
+
+function initializeLiveViewer() {
+  if (offline) return;
+  new ResizeObserver(fitViewer).observe($("viewerStage"));
+  window.addEventListener("resize", fitViewer);
+  document.addEventListener("fullscreenchange", fitViewer);
+  $("refreshViewer").onclick = () => void openViewer();
+  $("followPilot").onchange = () => { followOverride = true; };
+  $("resetCrop").onclick = () => { if (defaultCrop) { workingCrop = structuredClone(defaultCrop); showCrop(); } };
+  setInterval(() => {
+    if (!liveApi || viewerLoading || savingView) return;
+    const snapshot = liveApi.state();
+    $("viewerTime").textContent = "Flight replay " + format(snapshot.time);
+    if (baseline && snapshot.map?.camera?.center && !followOverride && !drawing && !livePlaying && $("followPilot").checked) {
+      const currentCenter = snapshot.map.camera.center;
+      if (Math.hypot(currentCenter[0] - baseline.center[0], currentCenter[1] - baseline.center[1]) > 0.0001) $("followPilot").checked = false;
+    }
+  }, 200);
+  for (const handle of $("cropFrame").querySelectorAll("[data-corner]")) {
+    handle.addEventListener("pointerdown", event => {
+      if (!workingCrop || drawing || viewerLoading || savingView) return;
+      stopLivePlayback();
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      const start = { ...workingCrop }, x0 = event.clientX, y0 = event.clientY, corner = handle.dataset.corner;
+      const viewport = captureViewport(project.output), aspect = project.output.width / project.output.height;
+      const move = moveEvent => {
+        const dx = (moveEvent.clientX - x0) / viewerScale, dy = (moveEvent.clientY - y0) / viewerScale;
+        if (corner === "move") {
+          workingCrop = { ...start, x: Math.max(0, Math.min(viewport.width - start.width, start.x + dx)), y: Math.max(0, Math.min(viewport.height - start.height, start.y + dy)) };
+        } else {
+          const left = corner.endsWith("w"), top = corner.startsWith("n");
+          const anchorX = left ? start.x + start.width : start.x, anchorY = top ? start.y + start.height : start.y;
+          const deltaWidth = dx * (left ? -1 : 1), deltaHeight = dy * (top ? -1 : 1) * aspect;
+          const change = Math.abs(deltaWidth) >= Math.abs(deltaHeight) ? deltaWidth : deltaHeight;
+          const limit = Math.min(left ? anchorX : viewport.width - anchorX, (top ? anchorY : viewport.height - anchorY) * aspect);
+          const min = Math.min(limit, project.output.width / 6);
+          const width = Math.max(min, Math.min(limit, start.width + change)), height = width / aspect;
+          workingCrop = { x: left ? anchorX - width : anchorX, y: top ? anchorY - height : anchorY, width, height };
+        }
+        showCrop();
+      };
+      const finish = () => { handle.removeEventListener("pointermove", move); handle.removeEventListener("lostpointercapture", finish); };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("lostpointercapture", finish);
+    });
+  }
+}
+
+if(offline){$('liveLink').hidden=false;$('offlinePlayer').hidden=false;$('offlinePlayer').append(video);video.controls=false;$('liveViewer').hidden=$('renderReview').hidden=true;$('addKeyframe').textContent='＋ Keyframe at playhead';$('previewScene').hidden=true;$('renderScene').disabled=$('renderAll').disabled=true;$('positionKeyframe').textContent='Open live Studio';$('renderScene').title='Open the live studio to render edited parameters';$('renderAll').title=$('renderScene').title}
+initializeLiveViewer();
+refreshOutput();select(0);status(offline?'Offline review · editable parameters':'Opening live viewer…');
+if(!offline)void fetch(boot.apiPrefix+'/api/status').then(response=>response.json()).then(data=>{if(data.running){setBusy(true);void poll()}}).catch(()=>{});
+</script>
+</body>
+</html>

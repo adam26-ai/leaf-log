@@ -1,0 +1,79 @@
+1
+00:00:00,220 --> 00:00:02,687
+Every flight has a story.
+
+2
+00:00:02,687 --> 00:00:07,620
+Meet Leaf Log, the flight logbook for the free-flight community.
+
+3
+00:00:08,220 --> 00:00:12,165
+Plug your paired Leaf in to charge.
+
+4
+00:00:12,165 --> 00:00:20,620
+Once Wi-Fi is set up, new flight logs can upload automatically, straight to Leaf Log.
+
+5
+00:00:21,220 --> 00:00:31,620
+You can also drop in I G C files from other flight recorders, enter flights by hand, or import a logbook from a C S V file.
+
+6
+00:00:32,220 --> 00:00:36,298
+See your flying history at a glance.
+
+7
+00:00:36,298 --> 00:00:45,620
+Filter by site, wing, friends or date, and celebrate your personal bests as your flying progresses.
+
+8
+00:00:46,220 --> 00:00:53,097
+Open a recorded flight to relive it in three dimensions over real terrain.
+
+9
+00:00:53,097 --> 00:01:02,620
+Follow your glider, explore the altitude profile, and see how high you climbed and how far you flew.
+
+10
+00:01:03,220 --> 00:01:07,673
+Your geotagged photos appear right where you took them.
+
+11
+00:01:07,673 --> 00:01:12,620
+Relive the moment, and add notes to remember the day.
+
+12
+00:01:13,220 --> 00:01:14,943
+Flying with friends?
+
+13
+00:01:14,943 --> 00:01:22,984
+Replay your flights together on one timeline, and switch between pilots as you watch.
+
+14
+00:01:22,984 --> 00:01:31,025
+Expand the replay to the whole flying day to see who else flew nearby.
+
+15
+00:01:31,025 --> 00:01:35,620
+Catch up with your friends in the feed.
+
+16
+00:01:36,220 --> 00:01:43,620
+Build a map of your flying sites, and contribute launches and landings to the free-flight community.
+
+17
+00:01:44,220 --> 00:01:49,995
+Keep flights private, share them with friends, or make them public.
+
+18
+00:01:49,995 --> 00:01:52,620
+You choose who sees them.
+
+19
+00:01:53,220 --> 00:01:55,334
+Your flights, logged beautifully.
+
+20
+00:01:55,334 --> 00:02:00,620
+Start your logbook at log dot leaf vario dot com.

@@ -1,0 +1,94 @@
+{
+  "version": "take-2",
+  "voice": "af_heart",
+  "speed": 0.92,
+  "sections": [
+    {
+      "id": 1,
+      "title": "Meet Leaf Log",
+      "narration": "Every flight has a story. Meet Leaf Log. An online logbook designed to work with the Leaf vario.",
+      "visuals": "Open on the real Mission Peak aerial photo. Reveal the Leaf Log logo, then cut to the moving satellite replay.",
+      "visualNotes": ""
+    },
+    {
+      "id": 2,
+      "title": "Automatic Leaf upload",
+      "narration": "Pair your vario with your Leaf Log account and when you plug your Leaf in to charge, it will automatically upload your flight logs.",
+      "visuals": "Simple top-view cartoon Leaf. A USB cable plugs into the bottom of the unit. The display shows charging, and IGC file icons travel over Wi-Fi toward Leaf Log. Cut to the real Mission Peak logbook row and its auto-upload badge.",
+      "visualNotes": "Please make the drawing accurate to the shape of Leaf."
+    },
+    {
+      "id": 3,
+      "title": "Bring your flights together",
+      "narration": "You can also drop in I G C files, enter flights by hand, or import an existing logbook from a C S V file.",
+      "visuals": "Show the real IGC drop zone with an illustrative file moving toward it. Cut to the manual-entry form and the CSV import wizard.",
+      "visualNotes": "",
+      "links": [
+        "drop in"
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Your personal logbook",
+      "narration": "See your flying history at a glance. Filter by site, wing, friends or date, and celebrate your personal bests as your flying progresses.",
+      "visuals": "Open the populated logbook, show cumulative totals, open the Sites filter, narrow to Mission Peak, then show the Trophies view.",
+      "visualNotes": "We should show the little trophy icons dynamically popping up on a flight entry as that part of the narration is read."
+    },
+    {
+      "id": 5,
+      "title": "Relive and understand a flight",
+      "narration": "Replay your flights in three dimensions over real terrain. Follow your route, explore the altitude profile, and see how high you climbed and how far you flew.",
+      "visuals": "Play the actual Mission Peak satellite terrain replay with linked altitude profile and live readouts. Show the maximum-altitude jump and the closed FAI triangle route.",
+      "visualNotes": ""
+    },
+    {
+      "id": 6,
+      "title": "Photographs and memories",
+      "narration": "Add photos and they'll appear during playback right when and where you took them. Relive the moment, and add notes to remember the day.",
+      "visuals": "Show the real camera pins and seven-photo gallery, reveal the in-flight selfie with the other glider, and show the flight notes card.",
+      "visualNotes": "",
+      "links": [
+        "when and where"
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Fly with friends and relive the day",
+      "narration": "Flying with friends? See everyone together on one timeline, and even expand the viewer to see all friends and flights from the entire day.",
+      "visuals": "Play the two-pilot replay around thirteen fifty. Switch the selected pilot, highlight the calendar control, reveal the expanded timeline reaching back to eleven thirteen, jump to an earlier takeoff, and finish on the actual friends' feed.",
+      "visualNotes": "",
+      "links": [
+        "friends and"
+      ],
+      "intonation": [
+        {
+          "word": "friends",
+          "punctuation": "?",
+          "mark": "↗"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Flying sites",
+      "narration": "Known launching and landing sites are automatically detected. And you can add sites to the database for everyone to use.",
+      "visuals": "Show the Mission Peak site in the actual site browser with its mapped boundary and the site creation controls.",
+      "visualNotes": ""
+    },
+    {
+      "id": 9,
+      "title": "Sharing your way",
+      "narration": "Keep flights private, share them with friends, or make them public. You can also create sharing links with specific playback settings for others to see.",
+      "visuals": "Show the real visibility control with Private, Friends only and Public. Highlight each choice without changing the flight's saved visibility.",
+      "visualNotes": ""
+    },
+    {
+      "id": 10,
+      "title": "Start your logbook",
+      "narration": "Your flights, logged beautifully. Start your logbook at log dot leaf vario dot com.",
+      "visuals": "Return to the Mission Peak landscape photograph and fade to the Leaf Log logo and log.leafvario.com.",
+      "visualNotes": ""
+    }
+  ],
+  "scriptNotes": "Revised from the first neural narration feedback. Removed “specifically” and “You choose who sees them.” Replaced the comma after “Meet Leaf Log” with a full stop and removed the comma after “account” for more continuous delivery. Earlier visual feedback is retained in the review."
+}
