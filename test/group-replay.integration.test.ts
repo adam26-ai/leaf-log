@@ -195,4 +195,46 @@ describe("viewer-scoped companion discovery", () => {
     expect(await repo.listReplayCompanions(ownFlight, null)).toEqual({ flights: [], nextCursor: null });
     await prisma.flight.update({ where: { id: ownFlight }, data: { visibility: "friends" } });
   });
+
+  it("pins public overlapping recordings and drops a companion when its owner limits access", async () => {
+    await prisma.flight.updateMany({ where: { id: { in: [ownFlight, benFlight] } }, data: { visibility: "public" } });
+    try {
+      const primary = await repo.getFlightForViewer(ownFlight, null);
+      expect(primary).not.toBeNull();
+      const selected = [aliceFlight, benFlight];
+      const companions = await repo.listSharedReplayCompanions(primary!, selected, "public", null);
+      expect(companions.map(flight => flight.id)).toEqual([benFlight]);
+      expect(JSON.stringify(companions)).not.toContain(alice);
+      await prisma.flight.update({ where: { id: benFlight }, data: { visibility: "friends" } });
+      expect(await repo.listSharedReplayCompanions(primary!, selected, "public", null)).toEqual([]);
+    } finally {
+      await prisma.flight.updateMany({ where: { id: { in: [ownFlight, benFlight] } }, data: { visibility: "friends" } });
+    }
+  });
+
+  it("checks the recipient’s accepted friendships for the opened flight and each pinned track", async () => {
+    const primary = await repo.getFlightForViewer(aliceFlight, self, "friends");
+    expect(primary).not.toBeNull();
+    expect(await repo.getFlightForViewer(aliceFlight, pending, "friends")).toBeNull();
+    expect(await repo.getFlightForViewer(aliceFlight, null, "friends")).toBeNull();
+    expect(await repo.getFlightForViewer(aliceFlight, self, "public")).toBeNull();
+
+    const selected = [benFlight, ownFlight];
+    const forSender = await repo.listSharedReplayCompanions(primary!, selected, "friends", alice);
+    expect(forSender.map(flight => flight.id)).toEqual(selected);
+    const forRecipient = await repo.listSharedReplayCompanions(primary!, selected, "friends", self);
+    expect(forRecipient.map(flight => flight.id)).toEqual([ownFlight]);
+    expect(JSON.stringify(forRecipient)).not.toContain(ben);
+
+    await prisma.flight.update({ where: { id: benFlight }, data: { instructorId: self } });
+    try {
+      expect(await repo.getFlightForViewer(benFlight, self)).not.toBeNull();
+      expect(await repo.getFlightForViewer(benFlight, self, "friends")).toBeNull();
+      await prisma.flight.update({ where: { id: benFlight }, data: { visibility: "private" } });
+      expect(await repo.getFlightForViewer(benFlight, ben, "friends")).toBeNull();
+      expect((await repo.listSharedReplayCompanions(primary!, selected, "friends", alice)).map(flight => flight.id)).toEqual([ownFlight]);
+    } finally {
+      await prisma.flight.update({ where: { id: benFlight }, data: { visibility: "friends", instructorId: null } });
+    }
+  });
 });

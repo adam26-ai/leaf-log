@@ -42,6 +42,15 @@ export function cameraSpring(position: number, velocity: number, target: number,
   return [target + (offset + impulse * dt) * decay, (velocity - frequency * impulse * dt) * decay];
 }
 
+/** Integrate a held camera key's target velocity with a smooth start and stop. */
+export function cameraVelocityStep(velocity: number, target: number, dt: number): [number, number] {
+  const responseSeconds = 0.16;
+  const decay = Math.exp(-dt / responseSeconds);
+  const next = target + (velocity - target) * decay;
+  const displacement = target * dt + (velocity - target) * responseSeconds * (1 - decay);
+  return [next, displacement];
+}
+
 /** Catch up more forcefully as drift grows, in screen pixels rather than metres. */
 export function trackingFrequency(errorPixels: number): number {
   return 8 + 16 * Math.min(1, Math.max(0, errorPixels) / 160);

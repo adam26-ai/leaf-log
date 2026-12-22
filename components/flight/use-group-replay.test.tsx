@@ -16,7 +16,7 @@ function server() {
     if (url.endsWith("/companions")) return { ok: true, json: async () => ({ flights: state.authorized ? [friend] : [], nextCursor: null }) };
     const flight = url.includes("/companion/") ? friend : primary;
     if (state.failFriend && flight === friend) return { ok: false, status: 500 };
-    return { ok: true, json: async () => url.endsWith("/photos") ? { photos: [] } : replay(flight) };
+    return { ok: true, json: async () => url.split("?")[0].endsWith("/photos") ? { photos: [] } : replay(flight) };
   });
   vi.stubGlobal("fetch", fetch);
   return { state, fetch };
@@ -121,6 +121,26 @@ describe("group replay controller", () => {
     await waitFor(() => expect(result.current.primaryReplay).not.toBeNull());
     expect(result.current.pilots).toHaveLength(1);
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/companions"))).toBe(false);
+  });
+
+  it.each([null, "self"])("uses only pinned public tracks for viewer %s", async viewerId => {
+    const { fetch } = server();
+    const { result } = renderHook(() => useGroupReplay(primary, viewerId, 150_000, [friend]));
+    await waitFor(() => expect(result.current.visibleFlights.map(flight => flight.id).sort()).toEqual([friend.id, primary.id]));
+    expect(result.current.bounds).toEqual({ startMs: friend.takeoffMs, endMs: friend.landingMs });
+    expect(fetch.mock.calls.every(([url]) => url.endsWith("?publicReplay=1"))).toBe(true);
+  });
+
+  it("requests only the pinned tracks and uses friends scope for replay and photos", async () => {
+    const { fetch } = server();
+    const { result } = renderHook(() => useGroupReplay(primary, "self", 150_000, [friend], "friends"));
+    await waitFor(() => expect(result.current.visibleFlights).toHaveLength(2));
+    expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual([
+      "/api/flights/companion/photos?friendsReplay=1",
+      "/api/flights/companion/replay?friendsReplay=1",
+      "/api/flights/primary/photos?friendsReplay=1",
+      "/api/flights/primary/replay?friendsReplay=1",
+    ]);
   });
   it("expands and collapses the day while following a selected pilot across all their flights", async () => {
     const later = { ...primary, id: "own-later", takeoffMs: 400_000, landingMs: 500_000 };

@@ -14,12 +14,14 @@ export function ReplayPilots({
   group,
   primaryOwnerId,
   viewerId,
+  shared = false,
   onSelect,
   onToggle,
 }: {
   group: ReturnType<typeof useGroupReplay>;
   primaryOwnerId: string;
   viewerId: string | null;
+  shared?: boolean;
   onSelect: (pilot: ReplayPilot, flightId?: string) => void;
   onToggle: (pilotId: string) => void;
 }) {
@@ -76,19 +78,19 @@ export function ReplayPilots({
         </button>
       </section>
 
-      {(viewerId || friends.length > 0) && (
+      {((!shared && viewerId) || friends.length > 0) && (
         <section
-          aria-label="Friends in this replay"
+          aria-label={shared ? "Companions in this shared replay" : "Friends in this replay"}
           className="min-h-0 overflow-y-auto rounded-lg p-1.5 shadow-md backdrop-blur-sm sm:p-2"
           style={cardStyle}
         >
           <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-center">
-            <span className="text-[13px] font-semibold sm:text-sm">Friends</span>
+            <span className="text-[13px] font-semibold sm:text-sm">{shared ? "Pilots" : "Friends"}</span>
             <div className="flex items-center justify-center gap-1">
               {friends.length > 0 && (
                 <button
                   type="button"
-                  aria-label={friendsVisible ? "Hide friends" : "Show friends"}
+                  aria-label={`${friendsVisible ? "Hide" : "Show"} ${shared ? "companions" : "friends"}`}
                   aria-pressed={friendsVisible}
                   title={friendsVisible ? "Hide friends" : "Show friends"}
                   onClick={() => setFriendsVisible(!friendsVisible)}
@@ -101,7 +103,7 @@ export function ReplayPilots({
                   )}
                 </button>
               )}
-              {viewerId && (
+              {viewerId && !shared && (
                 <button
                   type="button"
                   aria-label="Refresh friends"

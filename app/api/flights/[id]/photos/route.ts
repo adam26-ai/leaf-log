@@ -3,17 +3,19 @@ import { getCurrentUserId } from "@/lib/profile";
 import { prisma } from "@/lib/prisma";
 import { listPhotosWithFlightForViewer } from "@/lib/photos/repo";
 import type { PhotoInput } from "@/lib/photos/add-photos";
+import { readReplayAssetAudience } from "@/lib/flights/replay-share";
 
 export const runtime = "nodejs";
 
 /** Photo metadata for a flight (viewer-scoped; no image bytes). */
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const viewerId = await getCurrentUserId();
-  const result = await listPhotosWithFlightForViewer(id, viewerId);
+  const audience = readReplayAssetAudience(new URL(request.url).searchParams);
+  const viewerId = audience === "public" ? null : await getCurrentUserId();
+  const result = await listPhotosWithFlightForViewer(id, viewerId, audience);
   if (!result) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(
     { photos: result.photos },

@@ -237,6 +237,14 @@ export async function expectReplayFollowSelection(page: Page, pilotName: string)
     .toHaveAttribute("aria-pressed", "true");
 }
 
+/** Focus the actual map canvas before exercising its keyboard navigation. */
+export async function focusReplayCamera(map: Locator) {
+  const canvas = map.locator("canvas.maplibregl-canvas");
+  await expect(canvas).toBeVisible();
+  await canvas.focus();
+  await expect(canvas).toBeFocused();
+}
+
 /** Compare the actual rendered shading across owner and friend flight cards. */
 export async function readFlightCardShading(card: Locator) {
   await expect(card).toBeVisible();
@@ -375,11 +383,21 @@ export async function expectCurrentHeaderLink(page: Page, name: string) {
 export async function expectFlightHeaderScrollOrder(page: Page) {
   const banner = page.getByRole("banner");
   const heading = page.getByTestId("flight-header");
+  const share = heading.getByRole("button", { name: "Share replay", exact: true });
+  await expect(share).toHaveText("");
+  await expect(share.locator("svg")).toBeVisible();
+  if (await heading.getByRole("link", { name: "Edit flight", exact: true }).count()) {
+    expect(await share.evaluate(button => Array.from(button.parentElement!.children, action => action.getAttribute("aria-label")))).toEqual([
+      expect.stringMatching(/ units /), expect.stringMatching(/^Public/), expect.stringMatching(/ kudos$/),
+      "Download original IGC", "Share replay", "Edit flight",
+    ]);
+  }
   const controls = [
     heading.getByRole("link", { name: "Previous log", exact: true }),
     heading.getByText(/\w{3}, \w{3} \d{1,2}, \d{4}/),
     heading.getByText(/\d{2}:\d{2} – \d{2}:\d{2}/),
     heading.getByRole("link", { name: "Next log", exact: true }),
+    share,
   ];
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 600 });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { photoUrl, unpinnedReason, type FlightPhoto } from "./photos";
+import type { ReplayShareAudience } from "@/lib/flights/replay-share";
 
 /**
  * Thumbnail grid + lightbox (prev/next, keyboard). The open photo is controlled
@@ -14,6 +15,7 @@ import { photoUrl, unpinnedReason, type FlightPhoto } from "./photos";
 export function PhotoGallery({
   flightId,
   photos,
+  sharedAudience,
   canDelete = false,
   openId = null,
   onOpenChange,
@@ -23,6 +25,7 @@ export function PhotoGallery({
 }: {
   flightId: string;
   photos: FlightPhoto[];
+  sharedAudience?: ReplayShareAudience;
   canDelete?: boolean;
   openId?: string | null;
   onOpenChange?: (id: string | null) => void;
@@ -90,7 +93,7 @@ export function PhotoGallery({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={photoUrl(p.flightId ?? flightId, p.id, "thumb")}
+              src={photoUrl(p.flightId ?? flightId, p.id, "thumb", sharedAudience)}
               alt={p.originalFilename ?? "Flight photo"}
               loading="lazy"
               className="h-full w-full object-cover transition group-hover:opacity-90"
@@ -112,7 +115,7 @@ export function PhotoGallery({
           <div className="relative max-h-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={photoUrl(open.flightId ?? flightId, open.id, "display")}
+              src={photoUrl(open.flightId ?? flightId, open.id, "display", sharedAudience)}
               alt={open.originalFilename ?? "Flight photo"}
               className="max-h-[85vh] w-auto max-w-full rounded-md"
             />

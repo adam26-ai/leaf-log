@@ -1,0 +1,7 @@
+# Marketing video sources and drafts live in Git LFS so the repository remains
+# usable without putting hundreds of megabytes into ordinary Git objects.
+scratch/leaf-log-video/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+scratch/leaf-log-video/**/*.wav filter=lfs diff=lfs merge=lfs -text
+scratch/leaf-log-video/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+scratch/leaf-log-video/**/*.png filter=lfs diff=lfs merge=lfs -text
+scratch/leaf-log-video/**/*.onnx filter=lfs diff=lfs merge=lfs -text

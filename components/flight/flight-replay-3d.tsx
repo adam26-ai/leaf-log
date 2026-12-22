@@ -11,6 +11,8 @@ import { MultiColorPathLayer, type MultiColorPathDatum, type PathColor } from ".
 import { Card } from "@/components/ui/card";
 import { locateSample, type Sample } from "@/lib/igc/interpolate";
 import { altitudeAnchorY, cameraSpring, chaseCourse, trackingFrequency } from "@/lib/flights/replay-camera";
+import { CAMERA_KEYBOARD_HELP, installKeyboardCamera } from "./replay-keyboard-camera";
+import { isLocalReplayCapture, type CaptureCamera, type CaptureMapState } from "@/lib/flights/replay-capture";
 import { haversineM } from "@/lib/geo/distance";
 import { formatAltitude, type UnitSystem } from "@/lib/flights/format";
 import type { TerrainProfilePoint } from "@/lib/flights/terrain-profile";
@@ -19,6 +21,7 @@ import { syncXcMapRoute, XC_SOURCE } from "./xc-map-route";
 import { varioReplayColor, varioReplayScale, type VarioReplayScale } from "./replay-palette";
 import { replayPositionAt, replayStateAt, splitReplaySamples, flightForPilot } from "@/lib/flights/group-replay";
 import type { ReplayResponse } from "@/lib/igc/replay";
+import type { ReplayShareAudience } from "@/lib/flights/replay-share";
 import type { LoadedReplayFlight } from "./use-group-replay";
 import { VERSION as DECK_VERSION, type Layer } from "@deck.gl/core";
 import { GROUP_REPLAY_COLORS, GROUP_REPLAY_ALPHAS, readGroupReplayColors, colorRgb, REPLAY_PALETTE_EVENT } from "./group-replay-colors";
@@ -584,6 +587,8 @@ export interface FlightReplay3DHandle {
   fitToRoute: () => void;
   fitToXcRoute: () => void;
   resetChase: () => void;
+  captureState: () => CaptureMapState | null;
+  captureFrame: (camera: CaptureCamera, preview?: boolean) => Promise<CaptureMapState>;
 }
 
 interface FlightReplay3DProps {
@@ -612,6 +617,7 @@ interface FlightReplay3DProps {
   altitudeMode?: AltitudeMode;
   /** Geotagged photos to pin on the 3D track. */
   photos?: FlightPhoto[];
+  sharedAudience?: ReplayShareAudience;
   /** Shown on the glider marker's pole. Omit to show no name label. */
   pilotName?: string | null;
   /** Clicking a photo pin opens its lightbox without changing playback. */
@@ -642,6 +648,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
       units = "metric",
       altitudeMode = "asl",
       photos = [],
+      sharedAudience,
       pilotName,
       onPhotoOpen,
       onTerrainProfile,
@@ -714,6 +721,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
   const wheelZoomUntilRef = useRef(0);
   const trackedZoomAnimationRef = useRef<number | null>(null);
   const manualCameraInteractionRef = useRef<"rotate" | "pan" | null>(null);
+  const keyboardCameraActiveRef = useRef(false);
   const preserveCameraOnFixedRef = useRef(false);
   const styleRefreshTimerRef = useRef<number | null>(null);
   const groundElevationCacheRef = useRef(new Map<number, number>());
@@ -1174,7 +1182,78 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
     chaseClockRef.current = performance.now();
     if (cameraModeRef.current === "chase") centerOnGlider(timeRef.current, true);
   }
-  useImperativeHandle(ref, () => ({ centerOnPilot, fitToRoute: () => fitToRoute(600), fitToXcRoute, resetChase }));
+
+  function captureState(): CaptureMapState | null {
+    const map = mapRef.current;
+    if (!map?.style) return null;
+    const center = map.getCenter();
+    const padding = map.getPadding();
+    return {
+      camera: {
+        center: [center.lng, center.lat], bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom(),
+        elevation: map.getCameraTargetElevation(), padding: { top: padding.top ?? 0, bottom: padding.bottom ?? 0, left: padding.left ?? 0, right: padding.right ?? 0 },
+      },
+      ready: Boolean(overlayRef.current && map.loaded() && map.areTilesLoaded() && map.getSource("dem") && map.isSourceLoaded("dem")),
+    };
+  }
+
+  function captureFrame(camera: CaptureCamera, preview = false): Promise<CaptureMapState> {
+    if (!isLocalReplayCapture()) return Promise.reject(new Error("Replay capture is available only in local development."));
+    const map = mapRef.current;
+    if (!map?.style || !dataRef.current || !overlayRef.current) return Promise.reject(new Error("The replay renderer is unavailable."));
+    map.stop();
+    trackingTargetRef.current = null;
+    trackingMotionRef.current = null;
+    const pilot = positionAt(timeRef.current);
+    const elevation = camera.elevation ?? (camera.center === null ? markerAnchorZ(pilot) : undefined);
+
+    return new Promise((resolve, reject) => {
+      let settling: number | null = null;
+      let completed = false;
+      const timeout = window.setTimeout(() => finish(new Error("Map or terrain tiles did not finish rendering this capture frame.")), 25000);
+      function finish(error?: Error, state?: CaptureMapState) {
+        if (completed) return;
+        completed = true;
+        window.clearTimeout(timeout);
+        if (settling !== null) cancelAnimationFrame(settling);
+        map!.off("render", check);
+        map!.off("idle", check);
+        map!.off("remove", removed);
+        if (error || !state) reject(error ?? new Error("Capture renderer unavailable."));
+        else resolve(state);
+      }
+      function removed() { finish(new Error("The map was removed during capture.")); }
+      function check() {
+        if (settling !== null || (!preview && !captureState()?.ready)) return;
+        // The map's render/idle events include the interleaved deck.gl draw.
+        // Allow the completed browser frame and any terrain-driven layer update
+        // to reach the compositor before handing it to the screenshot tool.
+        settling = requestAnimationFrame(() => {
+          settling = requestAnimationFrame(() => {
+            settling = null;
+            const state = captureState();
+            if (state && (preview || state.ready)) finish(undefined, state);
+          });
+        });
+      }
+      map.on("render", check);
+      map.on("idle", check);
+      map.on("remove", removed);
+      try {
+        map.setCenterClampedToGround(elevation === undefined);
+        map.jumpTo({
+          center: camera.center ?? [pilot[0], pilot[1]],
+          bearing: camera.bearing, pitch: camera.pitch, zoom: camera.zoom,
+          padding: camera.padding ?? (camera.center === null ? trackingPadding(pilot[2]) : { top: 0, bottom: 0, left: 0, right: 0 }),
+          ...(elevation === undefined ? {} : { elevation }),
+        });
+        renderLayers(timeRef.current);
+        map.triggerRepaint();
+      } catch (error) { finish(error instanceof Error ? error : new Error(String(error))); }
+    });
+  }
+
+  useImperativeHandle(ref, () => ({ centerOnPilot, fitToRoute: () => fitToRoute(600), fitToXcRoute, resetChase, captureState, captureFrame }));
 
   function shadowGeoJson(d: ReplayData, t: number): GeoJsonData {
     return {
@@ -1926,6 +2005,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
 
     const onMouseDown = (event: MouseEvent) => {
       if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
+      map.getCanvas().focus({ preventScroll: true });
       map.stop();
       const mode = event.button === 0 ? "rotate" : "pan";
       manualCameraInteractionRef.current = mode;
@@ -2032,8 +2112,58 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
       zoomAnimationRef.current ||
       trackedZoomAnimationRef.current != null ||
       manualCameraInteractionRef.current != null ||
+      keyboardCameraActiveRef.current ||
       now < wheelZoomUntilRef.current
     );
+  }
+
+  function installKeyboardNavigation(map: maplibregl.Map): () => void {
+    const canvas = map.getCanvas();
+    canvas.setAttribute("aria-description", CAMERA_KEYBOARD_HELP);
+    canvas.setAttribute("aria-keyshortcuts", "W A S D Q E R F + -");
+    return installKeyboardCamera(canvas, {
+      begin: () => {
+        keyboardCameraActiveRef.current = true;
+        map.stop();
+        trackingTargetRef.current = null;
+        trackingMotionRef.current = null;
+        if (trackedZoomAnimationRef.current != null) cancelAnimationFrame(trackedZoomAnimationRef.current);
+        trackedZoomAnimationRef.current = null;
+        if (orbitStateRef.current) orbitStateRef.current.paused = true;
+      },
+      pan: () => {
+        // Like a mouse pan, keyboard translation leaves the tracked pilot and
+        // retains the current camera before switching to Fixed.
+        if (cameraModeRef.current === "fixed") return;
+        preserveCameraOnFixedRef.current = true;
+        cameraModeRef.current = "fixed";
+        onManualCameraChangeRef.current?.();
+      },
+      move: ([x, y, yaw, tilt, zoomDelta]) => {
+        if (x !== 0 || y !== 0) map.panBy([x, y], { duration: 0 });
+        if (yaw === 0 && tilt === 0 && zoomDelta === 0) return;
+        const bearing = map.getBearing() + yaw;
+        const pitch = Math.max(0, Math.min(map.getMaxPitch(), map.getPitch() + tilt));
+        const zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() + zoomDelta));
+        if (cameraModeRef.current === "fixed" || !dataRef.current) {
+          map.jumpTo({ bearing, pitch, zoom });
+        } else {
+          const p = positionAt(timeRef.current);
+          if (cameraModeRef.current === "chase") chasePitchRef.current = pitch;
+          map.jumpTo({ center: [p[0], p[1]], elevation: markerAnchorZ(p), padding: trackingPadding(p[2]), bearing, pitch, zoom });
+        }
+      },
+      end: () => {
+        keyboardCameraActiveRef.current = false;
+        if (cameraModeRef.current === "chase") chaseOffsetRef.current = angularDelta(chaseBearingRef.current ?? map.getBearing(), map.getBearing());
+        const orbit = orbitStateRef.current;
+        if (orbit) {
+          orbit.bearing = normalizeBearing(map.getBearing());
+          orbit.timestamp = performance.now();
+          orbit.paused = false;
+        }
+      },
+    });
   }
 
   function installTrackedZoomButtons(map: maplibregl.Map): () => void {
@@ -2066,6 +2196,11 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
   // every basemap setStyle (which resets terrain and wipes custom layers).
   function setupTerrain(map: maplibregl.Map) {
     if (!map.style) return;
+    if (isLocalReplayCapture()) {
+      for (const layer of map.getStyle().layers ?? []) {
+        if (layer.type === "raster") map.setPaintProperty(layer.id, "raster-fade-duration", 0);
+      }
+    }
     if (!map.getSource("dem")) {
       map.addSource("dem", {
         type: "raster-dem",
@@ -2141,6 +2276,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
       touchZoomRotate: false,
       touchPitch: false,
       attributionControl: { compact: true },
+      ...(isLocalReplayCapture() ? { fadeDuration: 0 } : {}),
     });
     const mapCanvas = map.getCanvas();
     let recoveryPending = false;
@@ -2172,6 +2308,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
     mapCanvas.addEventListener("webglcontextrestored", handleContextRestored);
     const removeMouseNavigation = installMouseNavigation(map);
     const removeTouchNavigation = installTouchNavigation(map);
+    const removeKeyboardNavigation = installKeyboardNavigation(map);
     mapRef.current = map;
     map.addControl(
       new maplibregl.NavigationControl({ visualizePitch: true }),
@@ -2311,6 +2448,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
         trackedZoomAnimationRef.current = null;
       }
       removeTrackedZoomButtons();
+      removeKeyboardNavigation();
       removeMouseNavigation();
       removeTouchNavigation();
       mapCanvas.removeEventListener("webglcontextlost", handleContextLost, { capture: true });
@@ -2574,6 +2712,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
       <div className="relative">
         <div
           ref={containerRef}
+          data-capture-region="map"
           data-render-ready="false"
           data-scored-route={xcRoute?.shape ?? "hidden"}
           data-track-renderer={trackDiagnosticMode ?? (
@@ -2586,7 +2725,7 @@ export const FlightReplay3D = forwardRef<FlightReplay3DHandle, FlightReplay3DPro
         {hoverPhoto && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={photoUrl(hoverPhoto.flightId, hoverPhoto.id, "thumb")}
+            src={photoUrl(hoverPhoto.flightId, hoverPhoto.id, "thumb", sharedAudience)}
             alt={hoverPhoto.name}
             className="pointer-events-none absolute z-10 h-[120px] w-[120px] rounded object-cover shadow-lg ring-1 ring-black/20"
             style={{

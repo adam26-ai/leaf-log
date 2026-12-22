@@ -1,9 +1,12 @@
 "use client";
 import { useMapDefaults } from "@/components/map-defaults-provider";
 import { nextXcShape, replayXcRoutes } from "@/lib/flights/xc-selection";
+import { CAMERA_KEYBOARD_HELP } from "./replay-keyboard-camera";
 import type { XcShape } from "@/lib/igc/xc-types";
+import { isLocalReplayCapture, type CaptureFrame, type CaptureMapState, type ReplayCaptureApi } from "@/lib/flights/replay-capture";
+import { PLAYBACK_SPEEDS } from "@/lib/flights/map-defaults";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Camera,
   Video,
@@ -23,7 +26,9 @@ import { useGroupReplay } from "./use-group-replay";
 import { ReplayPilots } from "./replay-pilots";
 import { KeyStatistics } from "./key-statistics";
 import type { FlightStatistics } from "@/lib/flights/statistics";
-import { profileSamples, replayStateAt, type ReplayPilot } from "@/lib/flights/group-replay";
+import { flightForPilot, profileSamples, replayStateAt, type CompanionFlight, type ReplayPilot } from "@/lib/flights/group-replay";
+import type { ReplayShareAudience, ReplayShareOptions } from "@/lib/flights/replay-share";
+import type { FlightVisibility } from "@/lib/flights/visibility";
 import type { TerrainProfilePoint } from "@/lib/flights/terrain-profile";
 import {
   BAROGRAPH_PLOT_LEFT_INSET,
@@ -50,6 +55,7 @@ import { useUnits } from "@/lib/flights/use-units";
 import { Card, CardBody } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ReplayPaletteLab } from "./replay-palette-lab";
+import { ReplayShare } from "./replay-share";
 import { REPLAY_SEEK_EVENT, REPLAY_XC_TOGGLE_EVENT, REPLAY_XC_SELECT_EVENT, type XcSelection, type ReplayMetric } from "@/lib/flights/replay-events";
 
 /** Small square icon button for the map's own control overlay — distinct
@@ -108,6 +114,7 @@ function IconFlyoutControl<T extends string>({
   options,
   value,
   onSelect,
+  hint,
 }: {
   icon: LucideIcon;
   active?: boolean;
@@ -116,6 +123,7 @@ function IconFlyoutControl<T extends string>({
   options: FlyoutOption<T>[];
   value: T;
   onSelect: (id: T) => void;
+  hint?: string;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -182,6 +190,7 @@ function IconFlyoutControl<T extends string>({
               {o.label}
             </button>
           ))}
+          {hint && <p className="hidden w-44 border-t px-2 py-1 text-xs text-gray-600 sm:block">{hint}. Focus the map to use.</p>}
         </div>
       </div>
     </div>
@@ -214,6 +223,7 @@ function CameraModeControl({
       options={CAMERA_MODES}
       value={mode}
       onSelect={onSelect}
+      hint={CAMERA_KEYBOARD_HELP}
     />
   );
 }
@@ -287,8 +297,15 @@ export function FlightViz({
   flightId,
   canAddPhotos = false,
   takeoffMs,
+  landingMs = takeoffMs,
   offsetMin,
   notes,
+  replayHeader,
+  primaryVisibility,
+  sharedCompanions,
+  sharedAudience,
+  sharedOptions,
+  unavailableSharedFlights = 0,
 }: {
   flightId: string;
   primaryPilot: ReplayPilot;
@@ -297,24 +314,33 @@ export function FlightViz({
   primaryStatistics?: FlightStatistics;
   canAddPhotos?: boolean;
   takeoffMs: number;
+  landingMs?: number;
   offsetMin: number;
+  replayHeader?: ReactNode;
+  primaryVisibility?: FlightVisibility;
+  sharedCompanions?: CompanionFlight[];
+  sharedAudience?: ReplayShareAudience;
+  sharedOptions?: ReplayShareOptions;
+  unavailableSharedFlights?: number;
   /** Owner-only free-text notes, shown just below the altitude graph. */
   notes?: string | null;
 }) {
   const defaults = useMapDefaults();
   const [terrainByFlight, setTerrainByFlight] = useState<Record<string, TerrainProfilePoint[]>>({});
   const [basemap, setBasemap] = useState<BasemapId>(() => {
-    const style = BASEMAPS.find(b => b.id === defaults.basemap);
-    return style?.needsKey && !hasMapTiler() ? "monochrome" : defaults.basemap;
+    const openingMap = sharedOptions?.basemap ?? defaults.basemap;
+    const style = BASEMAPS.find(b => b.id === openingMap);
+    return style?.needsKey && !hasMapTiler() ? "monochrome" : openingMap;
   });
-  const [cameraMode, setCameraMode] = useState<CameraMode>(defaults.camera);
+  const [cameraMode, setCameraMode] = useState<CameraMode>(sharedOptions?.camera ?? defaults.camera);
   const [trackDisplay, setTrackDisplay] = useState<TrackDisplayMode>(defaults.track);
-  const [hasPlaybackStarted, setHasPlaybackStarted] = useState(false);
+  const [hasPlaybackStarted, setHasPlaybackStarted] = useState(sharedOptions?.seconds !== undefined);
   const [xcSelection, setXcSelection] = useState<{ flightId: string; shape: XcShape | null } | null>(null);
   const [altitudeMode, setAltitudeMode] = useState<AltitudeMode>(defaults.altitude);
 
   // Shared replay timeline (seconds from takeoff).
-  const [time, setTime] = useState(0);
+  const initialTime = sharedOptions?.seconds ?? 0;
+  const [time, setTime] = useState(initialTime);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(defaults.speed);
   // Whether a point is selected/highlighted (readout shown). Starts true —
@@ -324,18 +350,31 @@ export function FlightViz({
   const [openPhotoId, setOpenPhotoId] = useState<string | null>(null);
   const [encounterPhoto, setEncounterPhoto] = useState<FlightPhoto | null>(null);
   const photoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const encounteredTimeRef = useRef(0);
+  const encounteredTimeRef = useRef(initialTime);
   const [photoDropActive, setPhotoDropActive] = useState(false);
   const [photoUploadState, setPhotoUploadState] = useState<"idle" | "uploading" | "error">("idle");
-  const timeRef = useRef(0);
+  const timeRef = useRef(initialTime);
   const replayRef = useRef<FlightReplay3DHandle>(null);
+  const captureApiRef = useRef<ReplayCaptureApi | null>(null);
+  const pendingCaptureRef = useRef<{ reject: (error: Error) => void } | null>(null);
+  const [captureRequest, setCaptureRequest] = useState<{
+    frame: CaptureFrame;
+    flightId: string;
+    preview: boolean;
+    resolve: (state: CaptureMapState) => void;
+    reject: (error: Error) => void;
+  } | null>(null);
+  const capturePlayback = captureRequest !== null;
   // Same Metric/Imperial preference as the key-statistics card, kept live in
   // sync across both components (see lib/flights/use-units.ts).
   const { units } = useUnits();
 
-  const primary = useMemo(() => ({ id: flightId, owner: primaryPilot, takeoffMs, landingMs: takeoffMs, xcScore, statistics: primaryStatistics }), [flightId, primaryPilot, takeoffMs, xcScore, primaryStatistics]);
-  const group = useGroupReplay(primary, viewerId, takeoffMs + time * 1000);
+  const primary = useMemo(() => ({ id: flightId, owner: primaryPilot, takeoffMs, landingMs, offsetMin, xcScore, statistics: primaryStatistics, visibility: primaryVisibility }), [flightId, primaryPilot, takeoffMs, landingMs, offsetMin, xcScore, primaryStatistics, primaryVisibility]);
+  const shared = sharedCompanions !== undefined;
+  const group = useGroupReplay(primary, viewerId, takeoffMs + time * 1000, sharedCompanions, sharedAudience);
   const replay = group.primaryReplay;
+  const header = replayHeader && <ReplayShare header={replayHeader} ready={Boolean(replay)} primary={primary}
+    candidates={group.candidates} isVisible={group.isVisible} view={{ seconds: time, basemap, camera: cameraMode }} discovering={group.discovering} />;
   const selected = group.selected;
   const selectedXcShape = xcSelection?.flightId === selected?.id ? xcSelection?.shape ?? null : null;
   const selectedXcRoute = replayXcRoutes(selected?.xcScore).find(route => route.shape === selectedXcShape);
@@ -399,7 +438,7 @@ export function FlightViz({
   useEffect(() => {
     const previous = encounteredTimeRef.current;
     encounteredTimeRef.current = time;
-    if (!playing || time <= previous || openPhotoId) return;
+    if (!playing || capturePlayback || time <= previous || openPhotoId) return;
     const crossed = photos.filter((p) => {
       const flight = group.flights.find((f) => f.id === p.flightId);
       if (!flight || p.tSec == null) return false;
@@ -412,7 +451,7 @@ export function FlightViz({
     if (photoTimerRef.current) clearTimeout(photoTimerRef.current);
     photoTimerRef.current = setTimeout(() => setEncounterPhoto(null), 4000);
     return () => cancelAnimationFrame(frame);
-  }, [time, playing, photos, group.flights, takeoffMs, openPhotoId]);
+  }, [time, playing, photos, group.flights, takeoffMs, openPhotoId, capturePlayback]);
   useEffect(() => () => { if (photoTimerRef.current) clearTimeout(photoTimerRef.current); }, []);
 
   const uploadDroppedPhotos = useCallback(async (allFiles: File[]) => {
@@ -438,7 +477,9 @@ export function FlightViz({
   // Playback loop — advances the shared time while playing and rests on the
   // final sample instead of wrapping back to takeoff.
   useEffect(() => {
-    if (!playing || !replay) return;
+    // Scripted playback exposes the same active transport controls, but the
+    // capture tool advances its own exact timeline instead of the wall clock.
+    if (!playing || !replay || capturePlayback) return;
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
@@ -457,7 +498,7 @@ export function FlightViz({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, speed, replay, endS]);
+  }, [playing, speed, replay, endS, capturePlayback]);
 
   const applyTime = useCallback((t: number) => {
     encounteredTimeRef.current = t;
@@ -499,7 +540,7 @@ export function FlightViz({
     function onKeyDown(event: KeyboardEvent) {
       if (event.code !== "Space" || event.isComposing) return;
       const target = event.target as HTMLElement | null;
-      if (target?.isContentEditable || target?.closest('textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])')) return;
+      if (target?.isContentEditable || target?.closest('dialog[open], textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])')) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) togglePlay();
@@ -564,6 +605,136 @@ export function FlightViz({
     setAltitudeMode(next);
   }
 
+  // The marketing tool drives the same authorized replay and interface as a
+  // normal pilot. The bridge exists only on opt-in localhost dev pages.
+  useEffect(() => {
+    if (!isLocalReplayCapture()) return;
+    captureApiRef.current = {
+      state: () => {
+        const map = replayRef.current?.captureState() ?? null;
+        const flights = group.candidates.map(candidate => ({
+          id: candidate.id, ownerId: candidate.owner.id, name: candidate.owner.displayName,
+          start: (candidate.takeoffMs - takeoffMs) / 1000,
+          end: (candidate.landingMs - takeoffMs) / 1000,
+          visible: group.isVisible(candidate.owner.id),
+          loaded: group.flights.some(loaded => loaded.id === candidate.id),
+          photosReady: group.photosReady(candidate.id),
+          xcShapes: replayXcRoutes(candidate.xcScore).map(route => route.shape),
+        }));
+        return {
+          flightId, selectedFlightId: selected?.id ?? null, time, start: startS, end: endS, basemap, map,
+          track: trackDisplay, speed, xcShape: selectedXcShape,
+          ready: Boolean(map?.ready && replay && !group.discovering && flights.filter(f => f.visible).every(f => f.loaded && f.photosReady)),
+          discovering: group.discovering, dayExpanded: group.dayExpanded, flights,
+          photos: photos.flatMap(photo => {
+            const flight = group.flights.find(candidate => candidate.id === photo.flightId);
+            return flight && photo.tSec != null ? [{ id: photo.id, flightId: photo.flightId, filename: photo.originalFilename ?? photo.id, time: (flight.takeoffMs - takeoffMs) / 1000 + photo.tSec }] : [];
+          }),
+          failures: [...group.failures, ...group.photoFailures],
+        };
+      },
+      prepare: async options => {
+        if (pendingCaptureRef.current) throw new Error("A capture frame is in progress.");
+        if (!BASEMAPS.some(map => map.id === options.basemap && (!map.needsKey || hasMapTiler()))) throw new Error("Requested basemap is unavailable.");
+        if (!PLAYBACK_SPEEDS.includes(options.speed)) throw new Error("Unsupported playback speed.");
+        setPlaying(false);
+        setCaptureRequest(null);
+        setCameraMode("fixed");
+        setBasemap(options.basemap);
+        setTrackDisplay(options.track);
+        setSpeed(options.speed);
+        setOpenPhotoId(null);
+        setEncounterPhoto(null);
+        if (photoTimerRef.current) clearTimeout(photoTimerRef.current);
+        if (options.dayExpanded !== undefined && options.dayExpanded !== group.dayExpanded) {
+          if (shared || viewerId !== primaryPilot.id) throw new Error("Reliving the entire day requires the source pilot's local session.");
+          await group.discover(false, options.dayExpanded);
+        }
+        if (options.visibleFlightIds) {
+          const allowed = new Set(group.candidates.map(candidate => candidate.id));
+          for (const id of options.visibleFlightIds) if (!allowed.has(id)) throw new Error(`Companion recording unavailable: ${id}`);
+          group.setCaptureFlightIds(options.visibleFlightIds);
+        }
+        if (options.visiblePilots) {
+          const wanted = new Set([primaryPilot.id]);
+          for (const identifier of options.visiblePilots) {
+            const pilot = group.pilots.find(value => value.id === identifier || value.displayName === identifier);
+            if (!pilot) throw new Error(`Pilot unavailable in this replay: ${identifier}`);
+            wanted.add(pilot.id);
+          }
+          for (const pilot of group.pilots) if (group.isVisible(pilot.id) !== wanted.has(pilot.id)) group.toggle(pilot.id);
+        }
+      },
+      release: () => {
+        if (pendingCaptureRef.current) throw new Error("A capture frame is in progress.");
+        setPlaying(false);
+        setCaptureRequest(null);
+        setCameraMode("fixed");
+      },
+      frame: (frame, preview = false) => {
+        if (pendingCaptureRef.current) return Promise.reject(new Error("Wait for the preceding capture frame."));
+        const target = group.visibleFlights.find(f => f.id === (frame.selectedFlightId ?? selected?.id));
+        if (!target) return Promise.reject(new Error("The selected capture flight has not loaded."));
+        if (!Number.isFinite(frame.time) || frame.time < startS || frame.time > endS) return Promise.reject(new Error(`Replay time ${frame.time} is outside ${startS}–${endS}.`));
+        const pilotFlights = group.visibleFlights.filter(f => f.owner.id === target.owner.id);
+        if (flightForPilot(pilotFlights, takeoffMs + frame.time * 1000, target.id).id !== target.id) return Promise.reject(new Error(`Flight ${target.id} cannot be selected at replay time ${frame.time}.`));
+        const { camera } = frame;
+        if (![camera.zoom, camera.pitch, camera.bearing, ...(camera.center ?? []), ...(camera.elevation === undefined ? [] : [camera.elevation])].every(Number.isFinite) || camera.pitch < 0 || camera.pitch > 80) {
+          return Promise.reject(new Error("Invalid capture camera."));
+        }
+        if (frame.xcShape && !replayXcRoutes(target.xcScore).some(route => route.shape === frame.xcShape)) return Promise.reject(new Error(`XC route unavailable: ${frame.xcShape}`));
+        const photo = frame.photoId ? photos.find(item => item.id === frame.photoId) : null;
+        if (frame.photoId && !photo) return Promise.reject(new Error("The requested photo is unavailable."));
+        setPlaying(true);
+        setCameraMode("fixed");
+        if (target.id !== selected?.id) group.select(target.owner, target.id);
+        setHasPlaybackStarted(true);
+        applyTime(frame.time);
+        if (frame.xcShape !== undefined) setXcSelection({ flightId: target.id, shape: frame.xcShape });
+        if (frame.photoId !== undefined) setEncounterPhoto(photo ?? null);
+        return new Promise((resolve, reject) => {
+          pendingCaptureRef.current = { reject };
+          setCaptureRequest({ frame, flightId: target.id, preview, resolve, reject });
+        });
+      },
+    };
+  });
+
+  useEffect(() => {
+    if (!isLocalReplayCapture()) return;
+    const bridge: ReplayCaptureApi = {
+      state: () => captureApiRef.current!.state(),
+      prepare: options => captureApiRef.current!.prepare(options),
+      frame: (frame, preview) => captureApiRef.current!.frame(frame, preview),
+      release: () => captureApiRef.current!.release(),
+    };
+    window.leafReplayCapture = bridge;
+    return () => {
+      if (window.leafReplayCapture === bridge) delete window.leafReplayCapture;
+      pendingCaptureRef.current?.reject(new Error("Replay page closed during capture."));
+      pendingCaptureRef.current = null;
+    };
+  }, []);
+
+  const captureSelectedId = selected?.id;
+  useEffect(() => {
+    if (!captureRequest || captureSelectedId !== captureRequest.flightId) return;
+    const renderer = replayRef.current;
+    if (!renderer) {
+      pendingCaptureRef.current = null;
+      captureRequest.reject(new Error("Capture map is unavailable."));
+      return;
+    }
+    // Child effects have committed replay time, XC layers and photo state.
+    void renderer.captureFrame(captureRequest.frame.camera, captureRequest.preview).then(state => {
+      pendingCaptureRef.current = null;
+      captureRequest.resolve(state);
+    }, error => {
+      pendingCaptureRef.current = null;
+      captureRequest.reject(error instanceof Error ? error : new Error(String(error)));
+    });
+  }, [captureRequest, captureSelectedId]);
+
   const instrumentRanges = useMemo<InstrumentRanges | null>(() => {
     if (!selectedReplay?.samples.length) return null;
     let altMinM = Infinity;
@@ -599,7 +770,7 @@ export function FlightViz({
   const displayedStatistics = selected?.statistics ?? (!selected || selected.id === flightId ? primaryStatistics : undefined);
   const statisticsOwnerId = selected?.owner.id ?? primaryPilot.id;
   const statistics = displayedStatistics && (
-    <div className="relative z-30 left-1/2 mt-2 w-[calc(100vw-16px)] sm:w-[92vw] lg:w-[80vw] -translate-x-1/2">
+    <div data-capture-region="statistics" className="relative z-30 left-1/2 mt-2 w-[calc(100vw-16px)] sm:w-[92vw] lg:w-[80vw] -translate-x-1/2">
       <KeyStatistics xcRoute={selectedXcRoute} onCycleXc={cycleXc} flight={displayedStatistics} canCalculateXc={statisticsOwnerId === viewerId}
         friend={statisticsOwnerId !== primaryPilot.id}
         onRefresh={displayedStatistics.id !== flightId ? refreshCompanionStatistics : undefined} />
@@ -608,7 +779,7 @@ export function FlightViz({
 
   if (group.failures.includes(flightId)) {
     return (
-      <>{statistics}
+      <>{header}{statistics}
       <Card className="flex h-[420px] items-center justify-center text-gray-500">
         <button type="button" onClick={group.retry}>Replay unavailable. Retry</button>
       </Card>
@@ -617,7 +788,7 @@ export function FlightViz({
   }
   if (!replay || !selected || !selectedReplay) {
     return (
-      <>{statistics}
+      <>{header}{statistics}
       <Card className="flex h-[420px] items-center justify-center text-gray-400">
         Loading flight…
       </Card>
@@ -631,7 +802,10 @@ export function FlightViz({
     trackDisplay === "elapsed" && hasPlaybackStarted ? "elapsed" : "full";
 
   return (
-    <>{statistics}
+    <>{header}{statistics}
+    {unavailableSharedFlights > 0 && <p className="mt-3 text-sm text-gray-600" role="status">
+      {sharedAudience === "friends" ? "Some tracks in this replay aren’t available to your account." : "Some flights in this shared replay are no longer available."}
+    </p>}
     <div className="mt-2 flex flex-col gap-6">
       {process.env.NODE_ENV === "development" && (
         <ReplayPaletteLab basemap={basemap} onBasemap={changeBasemap} />
@@ -684,12 +858,13 @@ export function FlightViz({
               units={units}
               altitudeMode={altitudeMode}
               photos={photos}
+              sharedAudience={sharedAudience}
               pilotName={selected.owner.displayName || selected.owner.handle || "Pilot"}
               onManualCameraChange={() => selectCameraMode("fixed")}
               onPhotoOpen={(id) => { const photo = photos.find((p) => p.id === id); if (photo) selectPhoto(photo); }}
               onTerrainProfile={recordTerrain}
             >
-            <ReplayPilots group={group} primaryOwnerId={primaryPilot.id} viewerId={viewerId}
+            <ReplayPilots group={group} primaryOwnerId={primaryPilot.id} viewerId={viewerId} shared={shared}
               onSelect={selectPilot} onToggle={(id) => {
                 const changingSelection = group.selected?.owner.id === id && group.isVisible(id);
                 if (group.isVisible(id)) setOpenPhotoId(null);
@@ -718,7 +893,7 @@ export function FlightViz({
             </div>
             {encounterPhoto && !openPhotoId && <button type="button" aria-label={`Open ${encounterPhoto.originalFilename ?? "encountered photo"}`} onClick={() => selectPhoto(encounterPhoto)} className="absolute bottom-14 right-2 z-20 max-w-[40%] overflow-hidden rounded-lg border-2 bg-black shadow-lg" style={{ borderColor: encounterPhoto.isPrimary ? "var(--replay-group-primary)" : "var(--replay-group-companion)" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoUrl(encounterPhoto.flightId ?? flightId, encounterPhoto.id, "display")} alt={encounterPhoto.originalFilename ?? "Flight photo"} className="max-h-48 object-contain" />
+              <img src={photoUrl(encounterPhoto.flightId ?? flightId, encounterPhoto.id, "display", sharedAudience)} alt={encounterPhoto.originalFilename ?? "Flight photo"} className="max-h-48 object-contain" />
             </button>}
             {/* Clock and speed mirror the map attribution in the lower-left. */}
             <div className="absolute bottom-2 left-3 z-10">
@@ -754,6 +929,7 @@ export function FlightViz({
             include the profile card's 16px padding, keeping the rail on the
             Recharts X-axis while putting Play on the map's left edge. */}
         <div
+          data-capture-region="timeline"
           className="relative left-1/2 grid w-[calc(100vw-16px)] sm:w-[92vw] lg:w-[80vw] -translate-x-1/2 items-center"
           style={{
             gridTemplateColumns: `${BAROGRAPH_PLOT_LEFT_INSET + 16}px minmax(0, 1fr) ${BAROGRAPH_PLOT_RIGHT_INSET + 16}px`,
@@ -780,12 +956,12 @@ export function FlightViz({
             onTakeoff={jumpToTakeoff}
             dayExpanded={group.dayExpanded}
             discovering={group.discovering}
-            onToggleDay={viewerId === primaryPilot.id ? () => { void group.discover(false, !group.dayExpanded); } : undefined}
+            onToggleDay={!shared && viewerId === primaryPilot.id ? () => { void group.discover(false, !group.dayExpanded); } : undefined}
           />
         </div>
 
         {/* Same 80vw treatment and padding as the timeline above it. */}
-        <div className="relative left-1/2 w-[calc(100vw-16px)] sm:w-[92vw] lg:w-[80vw] -translate-x-1/2">
+        <div data-capture-region="profile" className="relative left-1/2 w-[calc(100vw-16px)] sm:w-[92vw] lg:w-[80vw] -translate-x-1/2">
           <Card className="px-4 py-2">
             <Barograph
               profiles={profiles}
@@ -817,6 +993,7 @@ export function FlightViz({
           <PhotoGallery
             flightId={flightId}
             photos={photos}
+            sharedAudience={sharedAudience}
             openId={openPhotoId}
             onOpenChange={setOpenPhotoId}
             onPhotoSelect={selectPhoto}

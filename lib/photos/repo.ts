@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getFlightForViewer } from "@/lib/flights/repo";
 import type { Flight } from "@prisma/client";
+import type { ReplayShareAudience } from "@/lib/flights/replay-share";
 
 /**
  * App-layer privacy for photos: they inherit the parent flight's visibility.
@@ -63,8 +64,9 @@ export async function listPhotosForViewer(
 export async function listPhotosWithFlightForViewer(
   flightId: string,
   viewerId: string | null,
+  audience?: ReplayShareAudience,
 ): Promise<VisiblePhotos | null> {
-  const flight = await getFlightForViewer(flightId, viewerId);
+  const flight = await getFlightForViewer(flightId, viewerId, audience);
   if (!flight) return null;
   const photos = await prisma.photo.findMany({
     where: { flightId },
@@ -98,8 +100,9 @@ export async function getPhotoBytesWithFlightForViewer(
   photoId: string,
   viewerId: string | null,
   variant: "thumb" | "display",
+  audience?: ReplayShareAudience,
 ): Promise<VisiblePhotoBytes | null> {
-  const flight = await getFlightForViewer(flightId, viewerId);
+  const flight = await getFlightForViewer(flightId, viewerId, audience);
   if (!flight) return null;
   const photo = await prisma.photo.findFirst({
     where: { id: photoId, flightId },

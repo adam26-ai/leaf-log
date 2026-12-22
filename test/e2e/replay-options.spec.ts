@@ -2,7 +2,7 @@ import { test, expect, type Page } from "./fixtures";
 import { PrismaClient } from "@prisma/client";
 import type { Cookie } from "@playwright/test";
 import { arrangePublicFlight } from "./replay-fixtures";
-import { chooseReplayMapOption, expectReplayRendered, waitForMapReady } from "./helpers";
+import { chooseReplayMapOption, expectReplayRendered, focusReplayCamera, waitForMapReady } from "./helpers";
 
 // Test responsive controls with the real renderer in a bounded software-GPU
 // canvas. Happy-path's desktop renderer/diagnostic/drag tests retain their full
@@ -70,6 +70,25 @@ test("fixed replay switches between MSL and AGL altitude", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Altitude: AGL/ })).toBeVisible();
   await page.getByRole("button", { name: /^Altitude: AGL/ }).click();
   await expect(page.getByRole("button", { name: /^Altitude: MSL/ })).toBeVisible();
+});
+
+test("held keyboard pan leaves Orbit for Fixed while retaining the track", async ({ page }) => {
+  const url = await arrangeRenderOptions(page, "orbit");
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(url);
+  const map = page.locator(".flight-replay-map");
+  await waitForMapReady(map);
+  await expect(page.getByRole("button", { name: /^Camera: Orbit/ })).toBeVisible();
+  await focusReplayCamera(map);
+  await page.keyboard.down("d");
+  try {
+    await expect(page.getByRole("button", { name: /^Camera: Fixed/ })).toBeVisible();
+  } finally {
+    await page.keyboard.up("d");
+  }
+  await expectReplayRendered(map);
+  expect(errors).toEqual([]);
 });
 
 for (const style of ["Satellite", "Hybrid", "Topo", "Streets"]) test(`replay switches to ${style} and restores Map without losing its track`, async ({ page }) => {

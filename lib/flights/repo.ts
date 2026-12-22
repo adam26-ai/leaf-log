@@ -9,12 +9,55 @@ import { zonesEnabled } from "@/lib/sites/zones-enabled";
 import { kudoCountsFor } from "@/lib/social/kudos";
 import { replayArtifactForFlight } from "./replay-repo";
 import { routeProximityIndex } from "./route-proximity";
-import type { CompanionManifest } from "./group-replay";
+import type { CompanionFlight, CompanionManifest } from "./group-replay";
+import { canShareReplayFlight, type ReplayShareAudience } from "./replay-share";
 import { isLogbookEntry } from "./recording";
 import { flightStatistics } from "./statistics";
 import { flightTrophies, type FlightTrophy } from "./trophies";
 import { METRICS_VERSION } from "./analysis-state";
 import { listHighlights } from "./list-highlights";
+
+const replayOwnerSelect = { id: true, handle: true, displayName: true, avatarUpdatedAt: true } as const;
+
+function replayCompanion(flight: Flight & { owner: Prisma.ProfileGetPayload<{ select: typeof replayOwnerSelect }> }): CompanionFlight {
+  return {
+    id: flight.id,
+    owner: { ...flight.owner, avatarUpdatedAt: flight.owner.avatarUpdatedAt?.toISOString() ?? null },
+    takeoffMs: flight.takeoffAt!.getTime(),
+    landingMs: flight.landingAt!.getTime(),
+    offsetMin: flight.localUtcOffsetMinutes,
+    xcScore: flight.xcScore,
+    statistics: flightStatistics(flight),
+    visibility: normalizeVisibility(flight.visibility),
+  };
+}
+
+/** A shared replay pins exact IDs, but the recipient must qualify for each flight independently. */
+export async function listSharedReplayCompanions(primary: Flight, ids: string[], audience: ReplayShareAudience, viewerId: string | null): Promise<CompanionFlight[]> {
+  if (!ids.length || !canShareReplayFlight(normalizeVisibility(primary.visibility), audience) || primary.status !== "ready" || isLogbookEntry(primary) ||
+    !primary.takeoffAt || !primary.landingAt || primary.landingAt <= primary.takeoffAt) return [];
+  const allowed: Prisma.FlightWhereInput[] = [{ visibility: "public" }];
+  if (audience === "friends") {
+    if (!viewerId) return [];
+    allowed.push({ visibility: "friends", OR: [
+      { ownerId: viewerId },
+      { owner: { sentFriendReqs: { some: { status: "accepted", addresseeId: viewerId } } } },
+      { owner: { receivedFriendReqs: { some: { status: "accepted", requesterId: viewerId } } } },
+    ] });
+  }
+  const flights = await prisma.flight.findMany({
+    where: {
+      id: { in: ids, not: primary.id }, status: "ready", recordingKind: "igc", OR: allowed,
+      takeoffAt: { lt: primary.landingAt }, landingAt: { gt: primary.takeoffAt },
+    },
+    include: { owner: { select: replayOwnerSelect } },
+  });
+  const byId = new Map(flights.map(flight => [flight.id, flight]));
+  return ids.flatMap(id => {
+    const flight = byId.get(id);
+    return flight?.takeoffAt && flight.landingAt && flight.landingAt > flight.takeoffAt ? [replayCompanion(flight)] : [];
+  });
+}
 
 /** Social eligibility is narrower than direct flight access (no instructor exceptions).
  * Filter before pagination, geometry reads, or returning any participant metadata.
@@ -24,7 +67,6 @@ export async function listReplayCompanions(flightId: string, viewerId: string | 
   if (!primary) return null;
   const empty = { flights: [], nextCursor: null };
   if (!viewerId || isLogbookEntry(primary) || !primary.takeoffAt || !primary.landingAt || primary.status !== "ready") return empty;
-  const ownerSelect = { id: true, handle: true, displayName: true, avatarUpdatedAt: true } as const;
   // A day is the opened flight's local calendar day, independent of the browser's timezone.
   const localOffsetMs = (primary.localUtcOffsetMinutes ?? 0) * 60_000;
   const dayStart = Math.floor((primary.takeoffAt.getTime() + localOffsetMs) / 86_400_000) * 86_400_000 - localOffsetMs;
@@ -50,7 +92,7 @@ export async function listReplayCompanions(flightId: string, viewerId: string | 
       landingAt: dayExpanded ? { not: null } : { gt: primary.takeoffAt },
       OR: [{ ownerId: viewerId }, { visibility: "public" }, { visibility: "friends", ownerId: { in: directFriends } }],
     },
-    include: { owner: { select: ownerSelect } },
+    include: { owner: { select: replayOwnerSelect } },
     orderBy: [{ takeoffAt: "asc" }, { id: "asc" }], skip: offset, take: pageSize + 1,
   });
   // Every flight, including our own, stays within 5 km of the opened route.
@@ -69,11 +111,7 @@ export async function listReplayCompanions(flightId: string, viewerId: string | 
   }
   matches.sort((a, b) => b.overlap - a.overlap || a.distance - b.distance || a.flight.id.localeCompare(b.flight.id));
   return {
-    flights: matches.map(({ flight }) => ({
-      id: flight.id, owner: { ...flight.owner, avatarUpdatedAt: flight.owner.avatarUpdatedAt?.toISOString() ?? null },
-      takeoffMs: flight.takeoffAt!.getTime(), landingMs: flight.landingAt!.getTime(), xcScore: flight.xcScore,
-      statistics: flightStatistics(flight),
-    })),
+    flights: matches.map(({ flight }) => replayCompanion(flight)),
     nextCursor: candidates.length > pageSize ? String(offset + pageSize) : null,
     dayExpanded,
   };
@@ -430,18 +468,22 @@ export async function areFriends(aId: string, bId: string): Promise<boolean> {
 export async function getFlightForViewer(
   flightId: string,
   viewerId: string | null,
+  shareAudience?: ReplayShareAudience,
 ): Promise<(Flight & SiteLocationView) | null> {
   const flight = await prisma.flight.findUnique({ where: { id: flightId } });
   if (!flight) return null;
 
   const isOwner = viewerId !== null && flight.ownerId === viewerId;
   const visibility = normalizeVisibility(flight.visibility);
+  if (shareAudience && (!canShareReplayFlight(visibility, shareAudience) || (shareAudience === "friends" && viewerId === null))) return null;
   const isPublic = visibility === "public";
   const isFriendVisible =
     !isOwner &&
     visibility === "friends" &&
     viewerId !== null &&
     (await areFriends(viewerId, flight.ownerId));
+  const sociallyVisible = isOwner || isPublic || isFriendVisible;
+  if (shareAudience && !sociallyVisible) return null;
   // SPRINT-009 PR4: the flight's CURRENT instructor may open it regardless
   // of visibility — a different guard than the general privacy predicate
   // above, since coaching a pilot on a private flight needs to see it.
@@ -455,14 +497,14 @@ export async function getFlightForViewer(
   // queried in the fallback path (a signed-in viewer everything else
   // rejected), so this never costs a query on the common owner/public path.
   let isPastNoteAuthor = false;
-  if (!isOwner && !isPublic && !isFriendVisible && !isCurrentInstructor && viewerId !== null) {
+  if (!sociallyVisible && !isCurrentInstructor && viewerId !== null) {
     const authored = await prisma.instructorNote.findUnique({
       where: { flightId_instructorId: { flightId: flight.id, instructorId: viewerId } },
     });
     isPastNoteAuthor = authored !== null;
   }
 
-  if (!isOwner && !isPublic && !isFriendVisible && !isCurrentInstructor && !isPastNoteAuthor) {
+  if (!sociallyVisible && !isCurrentInstructor && !isPastNoteAuthor) {
     return null;
   }
 
